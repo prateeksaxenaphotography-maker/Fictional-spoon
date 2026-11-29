@@ -3500,8 +3500,8 @@ window.WPS_DATA = {
     ],
     "paymentScheduleType": "5050",
     "productionScheduleType": "503020",
-    "updatedAt": 1795976604132,
-    "syncedAt": 1795976604132,
+    "updatedAt": 1795976684327,
+    "syncedAt": 1795976684327,
     "testShootLimits": {
       "default": 3,
       "months": {},
