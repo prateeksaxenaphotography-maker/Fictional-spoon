@@ -4022,7 +4022,13 @@ window.resolveContractArchive = function(version) {
   }
 
   function initAdminControls() {
+    // Signing in downloads the studio screens, which has taken 18 seconds on a
+    // poor connection. Nothing on screen changed in that time, and a second
+    // press, the natural response, signed straight back out. So the wait is
+    // announced, and presses are ignored until the change has finished.
+    let switching = "";
     const toggleAdminModeState = async () => {
+      if (switching) { toast(switching); return; }
       const turningOn = !isAdmin();
       if (turningOn) {
         const code = prompt("Enter admin passcode to enable Admin Mode:");
@@ -4033,18 +4039,33 @@ window.resolveContractArchive = function(version) {
         }
         localStorage.setItem("wps-admin-authorized", "1");
       }
-      sessionStorage.setItem("wps-admin", turningOn ? "1" : "0");
-      // Before loadShoots and the render below, both of which paint admin
-      // chrome: without it the studio would get one visitor-shaped screen and
-      // have to navigate again.
-      if (turningOn) {
-        try { await loadAdmin(); }
-        catch (err) { console.error(err); toast("The studio screens could not be loaded. Check the connection and try again."); }
+      switching = turningOn ? "Still opening admin mode. Please wait." : "Still signing out. Please wait.";
+      try {
+        sessionStorage.setItem("wps-admin", turningOn ? "1" : "0");
+        // Before loadShoots and the render below, both of which paint admin
+        // chrome: without it the studio would get one visitor-shaped screen and
+        // have to navigate again.
+        if (turningOn) {
+          const label = $("#menuAdminBtnText");
+          if (label) label.textContent = "Opening admin…";
+          toast("Opening admin mode. This can take a little while on a slow connection.");
+          try { await loadAdmin(); }
+          catch (err) {
+            // Not half signed in: stay a visitor, so the next press tries again.
+            console.error(err);
+            sessionStorage.setItem("wps-admin", "0");
+            updateAdminBtn();
+            toast("The studio screens could not be loaded. Check the connection and try again.");
+            return;
+          }
+        }
+        await loadShoots();
+        updateAdminBtn();
+        toast(`Admin Mode ${isAdmin() ? "enabled" : "disabled"}.`);
+        render();
+      } finally {
+        switching = "";
       }
-      await loadShoots();
-      updateAdminBtn();
-      toast(`Admin Mode ${isAdmin() ? "enabled" : "disabled"}.`);
-      render();
     };
 
     // The menu's sign-in entry is built later, in initBranding, so it cannot
