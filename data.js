@@ -3500,8 +3500,8 @@ window.WPS_DATA = {
     ],
     "paymentScheduleType": "5050",
     "productionScheduleType": "503020",
-    "updatedAt": 1795976512563,
-    "syncedAt": 1795976512563,
+    "updatedAt": 1795976604132,
+    "syncedAt": 1795976604132,
     "testShootLimits": {
       "default": 3,
       "months": {},
@@ -3755,7 +3755,7 @@ window.WPS_DATA = {
   "BOOK_PICTURES": {
     "same": false,
     "models": "",
-    "campaigns": ""
+    "campaigns": "mx24lt2zvnhjl5-2"
   },
   "STUDIO": {
     "kind": "home",
@@ -3776,7 +3776,7 @@ window.WPS_DATA = {
     "HOME_STUDIO_RATE": 1793989181767,
     "PORTFOLIO_PDF": 1792305536741,
     "HOME_SLIDESHOW": 1791474369889,
-    "BOOK_PICTURES": 0,
+    "BOOK_PICTURES": 1795976589483,
     "STUDIO": 0,
     "MEASURE_UNITS": 1794983078494,
     "HOME_STUDIO_RATE_TFP": 1793989181767
