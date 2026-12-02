@@ -2980,7 +2980,7 @@ window.WPS_DATA = {
       "lightingDiagram": null,
       "lightingDiagramVisibility": "private",
       "palette": [
-        "#614b31",
+        "#614c31",
         "#2c2216"
       ],
       "photos": [
@@ -3049,6 +3049,14 @@ window.WPS_DATA = {
           "usage": "comp",
           "small": "photos/mx24ohuvlobp67/mx24ltndfvns3g-7@480.jpg",
           "medium": "photos/mx24ohuvlobp67/mx24ltndfvns3g-7@960.jpg"
+        },
+        {
+          "id": "mx6d3mge6iu8tn-8",
+          "url": "photos/mx24ohuvlobp67/mx6d3mge6iu8tn-8.jpg",
+          "objectPosition": "center",
+          "usage": "comp",
+          "small": "photos/mx24ohuvlobp67/mx6d3mge6iu8tn-8@480.jpg",
+          "medium": "photos/mx24ohuvlobp67/mx6d3mge6iu8tn-8@960.jpg"
         }
       ],
       "featured": true,
@@ -3109,7 +3117,7 @@ window.WPS_DATA = {
       "showCrewSocials": false,
       "crewShow": {},
       "coverPhotoId": "mx24lt2zvnhjl5",
-      "updatedAt": 1796019067797
+      "updatedAt": 1796230232586
     }
   ],
   "DELETED_IDS": [
@@ -3519,8 +3527,8 @@ window.WPS_DATA = {
     ],
     "paymentScheduleType": "5050",
     "productionScheduleType": "503020",
-    "updatedAt": 1796019087491,
-    "syncedAt": 1796019087491,
+    "updatedAt": 1796230247257,
+    "syncedAt": 1796230247257,
     "testShootLimits": {
       "default": 3,
       "months": {},
@@ -4133,7 +4141,7 @@ window.WPS_DATA = {
         "modelTypes": [
           "Fashion"
         ],
-        "updatedAt": 1796019067798,
+        "updatedAt": 1796230232587,
         "showModelInstagramOnCompCard": false,
         "showModelInstagramOnHome": false,
         "showModelInstagramOnPdf": false,
