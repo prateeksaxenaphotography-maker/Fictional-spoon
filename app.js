@@ -105,29 +105,27 @@ window.codeMatches = (stored, typed) => {
 window.codeForDisplay = (stored) => window.isCodeFingerprint(stored) ? "•••• (made on another device)" : stored;
 
 /* ============================================================
-   § EMAIL TO THE STUDIO, WITH A BACKUP
+   § EMAIL TO THE STUDIO, THROUGH TWO RELAYS AT ONCE
    ============================================================
    Every form on the site — a booking, the signed contract, a photo release,
-   a testimonial, a portfolio PDF sale — reaches the studio's Gmail through a
-   free form-to-email relay (there is no server). Two of them now, each the
-   other's backup:
+   a testimonial, a portfolio PDF sale — reaches the studio's Gmail through
+   free form-to-email relays (there is no server). Since Dec 2026 each message
+   goes through BOTH at once, at the studio's request: a relay that says
+   "sent" and delivers nothing cannot be caught by trying the other only on
+   failure. With both working, the studio gets two emails for one message.
 
-   - FormSubmit, the only relay until Sep 29 2026, when it went down for
-     everyone ("Server Error" or no answer) and every booking fell back to
-     asking the client to send it from their own mail;
-   - Web3Forms, added that day. The studio found its emails clearer ("this
-     is better than formsubmit") and sends ~30 a month against a free 250,
-     so it goes FIRST — whenever it can carry the whole message. Its free
-     plan takes no file, no copy to a second address (_cc) and no automatic
-     receipt (_autoresponse); a message with any of those goes to FormSubmit
-     first, and Web3Forms carries it only if FormSubmit fails, saying in the
-     email what it could not send.
+   - Web3Forms. Its free plan (250 a month) takes no file, no copy to a second
+     address (_cc) and no automatic receipt (_autoresponse); its email names
+     whatever it could not send.
+   - FormSubmit, which carries all three. It has been down for everyone twice
+     (Sep and Dec 2026).
+
+   A message with a file goes to FormSubmit alone (`backup: false`); if that
+   fails, the caller sends it again without the file, through both.
 
    `payload` is what FormSubmit is sent: a FormData (it may carry a file) or
-   a plain object of fields. A relay that refuses, errors or has not answered
-   in `wait` ms hands over to the other. Returns { ok, via, message }. A
-   message a slow relay delivers after being given up on may arrive twice —
-   never not at all. */
+   a plain object of fields. Each relay gets `wait` ms. Returns
+   { ok, via, message }: ok if either one took it. */
 window.sendStudioMail = async function(to, payload, { wait = 15000, backup = true } = {}) {
   const entries = payload instanceof FormData ? [...payload.entries()] : Object.entries(payload || {});
   const key = window.STUDIO_CONFIG && window.STUDIO_CONFIG.web3formsKey;
@@ -139,17 +137,16 @@ window.sendStudioMail = async function(to, payload, { wait = 15000, backup = tru
   };
   const why = (err) => (err && err.name === "AbortError" ? `no answer in ${Math.round(wait / 1000)}s` : ((err && err.message) || "unreachable"));
 
-  // FormSubmit, with a line saying so when it is standing in for Web3Forms.
-  const viaFormSubmit = async (note) => {
+  // FormSubmit gets the message as it is: its copy to a client is this one.
+  const viaFormSubmit = async () => {
     try {
       let init;
       if (payload instanceof FormData) {
         const fd = new FormData();
         entries.forEach(([k, v]) => (typeof v === "string" ? fd.append(k, v) : fd.append(k, v, v.name)));
-        if (note) fd.append("Sent through", note);
         init = { method: "POST", headers: { Accept: "application/json" }, body: fd };
       } else {
-        init = { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ ...(payload || {}), ...(note ? { "Sent through": note } : {}) }) };
+        init = { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(payload || {}) };
       }
       const res = await timed(`https://formsubmit.co/ajax/${encodeURIComponent(to)}`, init);
       // FormSubmit answers 200 with success:"false" when it refuses, so the
@@ -176,7 +173,7 @@ window.sendStudioMail = async function(to, payload, { wait = 15000, backup = tru
       else if (!k.startsWith("_")) out[k] = v;
     });
     if (note) out["Sent through"] = note;
-    if (missed.length) out["Not sent by the backup"] = `${missed.join("; ")}. Forward this email where needed.`;
+    if (missed.length) out["Only FormSubmit can send"] = `${missed.join("; ")}. If its email did not reach you too, forward this one where needed.`;
     try {
       const res = await timed("https://api.web3forms.com/submit", {
         method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(out)
@@ -187,20 +184,24 @@ window.sendStudioMail = async function(to, payload, { wait = 15000, backup = tru
     } catch (err) { return { ok: false, message: why(err) }; }
   };
 
-  if (key && !needsFormSubmit) {
-    const w = await viaWeb3Forms("");
-    if (w.ok) return { ok: true, via: "web3forms", message: "" };
-    console.warn("Web3Forms did not take it:", w.message);
-    if (!backup) return { ok: false, via: "", message: w.message };
-    const f = await viaFormSubmit(`the backup relay (FormSubmit) — Web3Forms: ${w.message}`);
-    return f.ok ? { ok: true, via: "formsubmit", message: w.message } : { ok: false, via: "", message: `${w.message}; backup: ${f.message}` };
+  // One relay only: a message with a file, or no Web3Forms key.
+  if (!backup || !key) {
+    const useWeb3 = !!key && !needsFormSubmit;
+    const r = await (useWeb3 ? viaWeb3Forms("") : viaFormSubmit());
+    return { ok: r.ok, via: r.ok ? (useWeb3 ? "web3forms" : "formsubmit") : "", message: r.message };
   }
-  const f = await viaFormSubmit("");
-  if (f.ok) return { ok: true, via: "formsubmit", message: "" };
-  console.warn("FormSubmit did not take it:", f.message);
-  if (!backup) return { ok: false, via: "", message: f.message };
-  const w = await viaWeb3Forms(`the backup relay (Web3Forms) — FormSubmit: ${f.message}`);
-  return w.ok ? { ok: true, via: "web3forms", message: f.message } : { ok: false, via: "", message: `${f.message}; backup: ${w.message}` };
+
+  // Both at once. Neither throws, and both are waited for: the contract email
+  // follows this one, and FormSubmit refuses two from one visitor together.
+  const [w, f] = await Promise.all([
+    viaWeb3Forms("Web3Forms. The same message also goes through FormSubmit, so two emails are one message, not two."),
+    viaFormSubmit()
+  ]);
+  if (!w.ok) console.warn("Web3Forms did not take it:", w.message);
+  if (!f.ok) console.warn("FormSubmit did not take it:", f.message);
+  const via = [w.ok && "web3forms", f.ok && "formsubmit"].filter(Boolean).join("+");
+  const message = [!w.ok && `Web3Forms: ${w.message}`, !f.ok && `FormSubmit: ${f.message}`].filter(Boolean).join("; ");
+  return { ok: !!via, via, message };
 };
 
 /* ============================================================
