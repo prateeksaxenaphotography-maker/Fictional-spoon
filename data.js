@@ -3173,8 +3173,8 @@ window.WPS_DATA = {
       "lightingDiagram": null,
       "lightingDiagramVisibility": "private",
       "palette": [
-        "#3a3a3a",
-        "#0d0d0d"
+        "#c1c2c8",
+        "#57575a"
       ],
       "photos": [
         {
@@ -3209,7 +3209,10 @@ window.WPS_DATA = {
           "objectPosition": "center",
           "usage": "comp",
           "small": "photos/mxf0mjh1i2ad0e/mxf0hr72uz4tx4-3@480.jpg",
-          "medium": "photos/mxf0mjh1i2ad0e/mxf0hr72uz4tx4-3@960.jpg"
+          "medium": "photos/mxf0mjh1i2ad0e/mxf0hr72uz4tx4-3@960.jpg",
+          "onHome": true,
+          "homeFocalX": 52.83462714655375,
+          "homeFocalY": 4.167141933766777
         }
       ],
       "featured": true,
@@ -3270,7 +3273,7 @@ window.WPS_DATA = {
       "showCrewSocials": false,
       "crewShow": {},
       "coverPhotoId": "mxf0hqreewz7pm",
-      "updatedAt": 1796753559218
+      "updatedAt": 1796753775401
     }
   ],
   "DELETED_IDS": [
@@ -3547,6 +3550,13 @@ window.WPS_DATA = {
           "type": "Selective Collaboration (TFP)",
           "contractVersion": "V4.3-TFP",
           "updatedAt": 1795521723350
+        },
+        {
+          "id": "shoot-mxf0mjh1i2ad0e",
+          "isTentative": false,
+          "status": "confirmed",
+          "type": "Test Shoot",
+          "shootId": "mxf0mjh1i2ad0e"
         }
       ],
       "2026-11-24": [
@@ -3680,8 +3690,8 @@ window.WPS_DATA = {
     ],
     "paymentScheduleType": "5050",
     "productionScheduleType": "503020",
-    "updatedAt": 1796753575203,
-    "syncedAt": 1796753575203,
+    "updatedAt": 1796753785088,
+    "syncedAt": 1796753785088,
     "testShootLimits": {
       "default": 3,
       "months": {},
