@@ -3173,8 +3173,8 @@ window.WPS_DATA = {
       "lightingDiagram": null,
       "lightingDiagramVisibility": "private",
       "palette": [
-        "#c1c2c8",
-        "#57575a"
+        "#3a3a3a",
+        "#0d0d0d"
       ],
       "photos": [
         {
@@ -3270,7 +3270,7 @@ window.WPS_DATA = {
       "showCrewSocials": false,
       "crewShow": {},
       "coverPhotoId": "mxf0hqreewz7pm",
-      "updatedAt": 1796753471510
+      "updatedAt": 1796753559218
     }
   ],
   "DELETED_IDS": [
@@ -3680,8 +3680,8 @@ window.WPS_DATA = {
     ],
     "paymentScheduleType": "5050",
     "productionScheduleType": "503020",
-    "updatedAt": 1796753498450,
-    "syncedAt": 1796753498450,
+    "updatedAt": 1796753562973,
+    "syncedAt": 1796753562973,
     "testShootLimits": {
       "default": 3,
       "months": {},
