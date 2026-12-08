@@ -4825,14 +4825,15 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
           </div>
         </div>
 
-        <!-- Home page slideshow (v527): the photos are ticked "Home" on their
-             tiles in the album form; this sets how long each stays up. -->
+        <!-- Home page slideshow (v527): the photos are ticked "Slideshow" ("Home"
+             until v642) on their tiles in the album form; this sets how long
+             each stays up. -->
         <div class="admin-panel" id="home-slideshow">
           <div class="admin-panel-head">Home page slideshow</div>
           <div style="margin-top: 10px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
             <label for="homeSlideSecondsInput" style="font-size: var(--font-xs); font-weight: 700; color: var(--ink-soft); text-transform: uppercase;">Seconds per photo</label>
             <input type="number" id="homeSlideSecondsInput" min="3" max="30" step="1" value="${window.getHomeSlideSeconds()}" style="width: 90px; padding: 8px 10px;" />
-            <span style="font-size: var(--font-xs); color: var(--ink-soft);">${(() => { const n = (window.SHOOTS || window.WPS_DATA?.DEMO_SHOOTS || []).reduce((c, s) => c + (s.photos || []).filter((p) => p.onHome).length, 0); return n ? `${n} photo${n === 1 ? "" : "s"} ticked “Home”.` : "No photos ticked yet — tick “Home” on photos in an album; until then the newest album’s cover shows."; })()}</span>
+            <span style="font-size: var(--font-xs); color: var(--ink-soft);">${(() => { const n = (window.SHOOTS || window.WPS_DATA?.DEMO_SHOOTS || []).reduce((c, s) => c + (s.photos || []).filter((p) => p.onHome).length, 0); return n ? `${n} photo${n === 1 ? "" : "s"} ticked “Slideshow”.` : "No photos ticked yet — tick “Slideshow” on photos in an album; until then the newest album’s cover shows."; })()}</span>
           </div>
           <p style="font-size: var(--font-xs); color: var(--ink-soft); margin: 8px 0 0;">Between 3 and 30. Publish to show a change on the site.</p>
         </div>
@@ -8130,7 +8131,7 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
           <span class="thumb-chip is-static${inAlbum ? " on" : ""}" title="${inAlbum ? "Every photo is in the album unless it is a Polaroid." : "A Polaroid is left out of the album."}">${inAlbum ? "Album ✓" : "Not in album"}</span>
           ${chip("comp", "Comp card", "On the model's comp card and its free PDF")}
           ${chip("port", "Portfolio", "In the model's portfolio PDF")}
-          ${tickChip("thumb-home-check", "Home", !!f.onHome, "Show this photo in the home page slideshow")}
+          ${tickChip("thumb-home-check", "Slideshow", !!f.onHome, "Show this photo in the home page slideshow")}
           ${tickChip("thumb-polaroid-check", "Polaroid", !!f.polaroid, "Kept for comp cards and PDFs and left out of the album")}
         </div>
         ${note ? `<p class="thumb-shows-note">${note}</p>` : ""}
@@ -9400,7 +9401,7 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
         stickyNote.classList.toggle("ready", n > 0);
       }
       grid.innerHTML = staged.map((f, index) => {
-        /* A photo ticked "Home" has two crops: the square/cover crop everywhere
+        /* A photo ticked "Slideshow" has two crops: the square/cover crop everywhere
            else, and the wide home-page crop. Each has its own dot (the owner,
            Sep 2026: "which one does the centring follow?"). The switch under
            the photo says which one the dot is setting. */
@@ -9425,10 +9426,10 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
           </div>
           ${f.onHome ? `<div class="thumb-dot-mode" role="group" aria-label="The dot sets">
             <span>Dot sets:</span>
-            <button type="button" class="thumb-dot-btn" data-id="${f.id}" data-mode="home" aria-pressed="${homeMode}">Home page</button>
+            <button type="button" class="thumb-dot-btn" data-id="${f.id}" data-mode="home" aria-pressed="${homeMode}">Slideshow</button>
             <button type="button" class="thumb-dot-btn" data-id="${f.id}" data-mode="photo" aria-pressed="${!homeMode}">${f.isCover ? "Cover &amp; album" : "Album"}</button>
           </div>` : ""}
-          ${f.onHome && homeMode ? `<p class="thumb-home-hint" data-id="${f.id}">Home page: shown wide like this. Drag the dot onto the face to centre it. Best: a landscape photo (3:2 or 16:9), 2400 px wide or more, with the person on the right — the words sit on the left.</p>` : ""}
+          ${f.onHome && homeMode ? `<p class="thumb-home-hint" data-id="${f.id}">Slideshow: shown wide like this. Drag the dot onto the face to centre it. Best: a landscape photo (3:2 or 16:9), 2400 px wide or more, with the person on the right — the words sit on the left.</p>` : ""}
           
           <div style="padding: 8px; display: flex; flex-direction: column; gap: 6px; background: var(--bone); border-top: 1px solid var(--line); flex-grow: 1;">
             <label style="display: flex; align-items: center; gap: 5px; font-size: var(--font-xs); color: var(--ink-soft); cursor: pointer;">
@@ -9575,7 +9576,7 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
       // is wide, so it is cropped hard (the owner: "one can forget").
       grid.querySelectorAll(".thumb-home-hint").forEach((hint) => {
         const img = hint.closest(".thumb")?.querySelector("img");
-        const check = () => { if (img && img.naturalHeight > img.naturalWidth) hint.innerHTML = "<strong>This is a portrait</strong> — the home page is wide, so it will be cropped to the part shown here. Drag the dot onto the face. A landscape photo (3:2 or 16:9, 2400 px+) works best."; };
+        const check = () => { if (img && img.naturalHeight > img.naturalWidth) hint.innerHTML = "<strong>This is a portrait</strong> — the slideshow is wide, so it will be cropped to the part shown here. Drag the dot onto the face. A landscape photo (3:2 or 16:9, 2400 px+) works best."; };
         if (img && img.complete) check(); else img?.addEventListener("load", check, { once: true });
       });
       grid.querySelectorAll(".thumb-cover-radio:not(.thumb-home-check)").forEach((radio) => {
