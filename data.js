@@ -3690,8 +3690,8 @@ window.WPS_DATA = {
     ],
     "paymentScheduleType": "5050",
     "productionScheduleType": "503020",
-    "updatedAt": 1796753785088,
-    "syncedAt": 1796753785088,
+    "updatedAt": 1796753808950,
+    "syncedAt": 1796753808950,
     "testShootLimits": {
       "default": 3,
       "months": {},
@@ -4304,7 +4304,7 @@ window.WPS_DATA = {
         "modelTypes": [
           "Fashion"
         ],
-        "updatedAt": 1796230232587,
+        "updatedAt": 1796753797843,
         "showModelInstagramOnCompCard": false,
         "showModelInstagramOnHome": false,
         "showModelInstagramOnPdf": false,
