@@ -2980,7 +2980,7 @@ window.WPS_DATA = {
       "lightingDiagram": null,
       "lightingDiagramVisibility": "private",
       "palette": [
-        "#614c31",
+        "#614b31",
         "#2c2216"
       ],
       "photos": [
@@ -3007,6 +3007,9 @@ window.WPS_DATA = {
           "usage": "comp",
           "small": "photos/mx24ohuvlobp67/mx24lt2zvnhjl5-2@480.jpg",
           "medium": "photos/mx24ohuvlobp67/mx24lt2zvnhjl5-2@960.jpg",
+          "onHome": true,
+          "homeFocalX": 59.21862971516552,
+          "homeFocalY": 0.38017031630170317,
           "focalX": 58.14145160459486,
           "focalY": 0
         },
@@ -3117,7 +3120,7 @@ window.WPS_DATA = {
       "showCrewSocials": false,
       "crewShow": {},
       "coverPhotoId": "mx24lt2zvnhjl5",
-      "updatedAt": 1796230232586
+      "updatedAt": 1796753797843
     },
     {
       "id": "mxf0mjh1i2ad0e",
@@ -3690,8 +3693,8 @@ window.WPS_DATA = {
     ],
     "paymentScheduleType": "5050",
     "productionScheduleType": "503020",
-    "updatedAt": 1796753808950,
-    "syncedAt": 1796753808950,
+    "updatedAt": 1796753848938,
+    "syncedAt": 1796753848938,
     "testShootLimits": {
       "default": 3,
       "months": {},
