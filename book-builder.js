@@ -4210,6 +4210,8 @@
   function placeOp(o, G) {
     if (!G.ox && !G.oy) return o;
     const turned = (out) => (o.rot ? { ...out, rot: { ...o.rot, cx: o.rot.cx + G.ox, cy: o.rot.cy + G.oy } } : out);
+    // A design grid's boxes (v643) were measured from the page itself: move them with the frame and never stretch them.
+    if (o.exact) return turned(o.k === "stroke" ? { ...o, pts: o.pts.map(([x, y]) => [x + G.ox, y + G.oy]) } : { ...o, x: o.x + G.ox, y: o.y + G.oy });
     if (o.k === "stroke") return turned({ ...o, pts: o.pts.map(([x, y]) => [x + G.ox, y + G.oy]) });
     if (o.k === "text" || o.k === "guide") return turned({ ...o, x: o.x + G.ox, y: o.y + G.oy });
     const axis = (a, len, full, off, total, stretch) => {
@@ -5646,7 +5648,8 @@
     const page = measurer();
     const W = G.Wa, H = G.Ha;                      // blocks are fractions of this frame
     const plan = { ops: [], cuts: [], fields: {}, foot: {}, free: true };
-    const op = (o) => plan.ops.push(o);
+    let exact = false;                             // drawing a box marked `ex` (a design grid's)
+    const op = (o) => plan.ops.push(exact ? { ...o, exact: true } : o);
     const colour = (role) => (role === "accentText" ? accentText(P) : P[role]);
     // Numbers on an Anything page are the studio's to ask for, page by page.
     let plate = 0;
@@ -5654,6 +5657,7 @@
     // A cover from scratch takes the style's cover ground, not the book's page colour.
     op({ k: "rect", x: 0, y: 0, w: W, h: H, c: ground ? (isFillish(entry.bg) ? blockColor(entry.bg, P, ground) : ground) : pageBgOf(book, entry, P, D.ground === "paper" ? P.paper : P.white) });
     freeBlocks(entry).forEach((b, i) => {
+      exact = !!(b && b.ex);
       if (!b || !FREE_KINDS.includes(b.k) || b.hide) return;   // hidden from the list under "On this page"
       const box = blockBox(b, W, H);
       const turn = Math.abs(+b.r || 0) > 0.05 ? { deg: +b.r, cx: box.x + box.w / 2, cy: box.y + box.h / 2 } : null;
@@ -5718,7 +5722,7 @@
       }
       plan.fields[field] = { kind: "flow", empty: !r.total, ...r, lines: undefined, box: { ...box }, type: { spec: r.spec, size: r.spec.size, lead: r.spec.lead, color, align } };
       if (r.cut) plan.cuts.push({ field, label: "words on this page" });
-      if (!r.total) { op({ k: "guide", x: box.x, y: box.y, w: box.w, h: box.h, field }); return; }
+      if (!r.total) { op({ k: "guide", x: box.x, y: box.y, w: box.w, h: box.h, field, hint: "ADD WORDS" }); return; }
       const styleAt = (pi) => (r.specFor ? r.specFor(pi) : { spec: r.spec, color, align });
       (r.marks || []).forEach((m) => { const S = styleAt(m.pi || 0); op({ k: "text", s: m.s, x: m.x, y: m.y, f: [S.spec.w, S.spec.size, S.spec.f, S.spec.sp || 0, !!S.spec.it], c: S.color, align: "left", rot: turn, field, ...tfx }); });
       r.lines.forEach((l, k) => {
@@ -5814,6 +5818,7 @@
         ctx.setLineDash([page.u(0.05), page.u(1.15)]); ctx.lineCap = "round";
         ctx.strokeStyle = P.soft; ctx.globalAlpha = 0.45; ctx.lineWidth = Math.max(1.2, page.u(0.42));
         ctx.strokeRect(page.u(o.x), page.u(o.y), page.u(o.w), page.u(o.h));
+        if (o.hint && o.h > 5) { ctx.globalAlpha = 0.8; font(page, 500, 2.6, F.plex, 0.3); text(page, o.w < 24 ? "TEXT" : o.hint, o.x + o.w / 2, o.y + o.h / 2 + 0.9, P.soft, "center"); }
         ctx.restore();
       }
     }
@@ -7650,6 +7655,28 @@
       ["ms_cert", "Certificate of authenticity", "For a print sold: the photograph, its title, edition, paper, size, date and your signature."],
       ["ms_invite_front", "Invitation · front", "A photograph and the occasion."],
       ["ms_invite_back", "Invitation · back", "When, where and how to reply."]] },
+    /* v643: grids measured from the page itself (see GRID_STARTS). Offered in every kind of book. */
+    { group: "Design grids", top: true, items: [
+      ["gd_spiral", "Fibonacci spiral", "Four photographs in squares of 8, 5, 3 and 2, and a few words at the eye of the spiral."],
+      ["gd_golden", "Golden section", "A large photograph taking 61.8% of the page; a second and the words share the rest."],
+      ["gd_bands", "Fibonacci bands", "Three photographs in bands of 5, 3 and 2, and a line in the last."],
+      ["gd_thirds", "Rule of thirds", "Three by three: one big photograph, four small ones and a few words."],
+      ["gd_modular", "Modular grid", "A Swiss grid of twelve: five photographs of different sizes and a note."],
+      ["gd_halves", "Halving", "Edge to edge: a half, a quarter and an eighth, with the last eighth for words."],
+      ["gd_canon", "Book canon", "One photograph with the classic book margins and a caption under it."],
+      ["gd_rabat", "Rabatment square", "The painter's square on the page's short side, a second photograph and words."],
+      ["gd_pinwheel", "Pinwheel (tatami)", "Four photographs turning round a headline, like Japanese floor mats."],
+      ["gd_bento", "Bento box", "Six photographs in boxes of different sizes and one small line."],
+      ["gd_mondrian", "Mondrian", "Uneven blocks with wider gaps: four photographs and two sets of words."],
+      ["gd_swiss", "Swiss poster", "A large photograph, a headline and two columns of words beside a second."],
+      ["gd_columns", "Three columns", "A photograph across the top, a headline and three columns, as in a magazine."],
+      ["gd_masonry", "Masonry", "Six photographs in three columns of uneven heights, and a few lines below."],
+      ["gd_triptych", "Triptych", "Three equal tall panels hung side by side, with a line under them."],
+      ["gd_contact", "Contact sheet", "Twelve small frames under a headline, like a sheet of film."],
+      ["gd_checker", "Checkerboard", "Photographs and words taking turns: three of each."],
+      ["gd_steps", "Diagonal steps", "Three photographs stepping from corner to corner, words in the open corners."],
+      ["gd_hero", "Hero and strip", "One big photograph with a row of four small ones below."],
+      ["gd_axis", "Central axis", "Everything centred: headline, one large photograph, a pair and a few lines."]] },
     { group: "Calendar", top: true, items: [
       ["cal_wall", "Photograph over the month", "A photograph across the top, the month to write in under it."],
       ["cal_overlay", "Month on the photograph", "The photograph to the edges, the month on a pale panel at its foot."],
@@ -7771,7 +7798,12 @@
     pr_release: "consent model release contract signed", pr_location: "venue place rental agreement contract", pr_budget: "cost costs money quote estimate invoice",
     pr_deliverables: "handover delivery files final", pr_permits: "permission licence", pr_insurance: "cover policy", pr_equipment: "gear kit camera lights",
     pr_wardrobe: "clothes costume outfits styling", pr_props: "objects items", pr_shotlist: "shots scenes film", pr_schedule: "timetable days timeline",
-    pr_travel: "hotel flights accommodation stay", pr_breakdown: "script scene", sp_call: "call time callsheet", mb_palette: "colours colors swatches"
+    pr_travel: "hotel flights accommodation stay", pr_breakdown: "script scene", sp_call: "call time callsheet", mb_palette: "colours colors swatches",
+    gd_spiral: "golden ratio phi grid composition fibonachi", gd_golden: "golden ratio phi fibonacci grid composition", gd_bands: "golden ratio grid composition fibonachi",
+    gd_thirds: "grid composition 3x3", gd_modular: "swiss column grid composition", gd_halves: "root two silver ratio grid", gd_canon: "van de graaf margins grid composition",
+    gd_rabat: "rabatment square grid composition", gd_pinwheel: "tatami japanese windmill grid", gd_bento: "boxes tiles grid", gd_mondrian: "de stijl blocks grid", gd_swiss: "international typographic poster grid",
+    gd_columns: "magazine editorial newspaper column grid", gd_masonry: "pinterest columns grid", gd_triptych: "three panels grid", gd_contact: "film strip thumbnails grid", gd_checker: "chess alternating grid",
+    gd_steps: "diagonal staircase zigzag grid", gd_hero: "thumbnails filmstrip hierarchy grid", gd_axis: "symmetry centred composition grid"
   };
   const FIT_WORDS = "fitting fit sizes size dress size body silhouette figure model measurements measurement measure waist bust chest hips inseam outseam height arms legs brand";
   const findMore = (want) => { const k = String(want).replace(/^free:/, ""); return /^fs_/.test(k) ? FIT_WORDS : /^sb_/.test(k) ? "storyboard frames panels film" : FIND_MORE[k] || ""; };
@@ -7794,7 +7826,7 @@
      template in the page list ("Production budget", "16:9 · six frames") rather
      than "Anything page · 7"; any page can still be changed after, the name goes
      when its layout is changed to one without a name. */
-  const NAMED_START = /^(pr|sb|sp|tm|pt|mb|fs)_/;
+  const NAMED_START = /^(pr|sb|sp|tm|pt|mb|fs|gd)_/;
   const PRODUCTION_TEAM = new Set(["pr_budget", "pr_permits", "pr_insurance", "pr_location", "pr_scan", "pr_release", "pr_travel"]);
   const OWN_GROUPS = {
     magazine: ["Cover", "Magazine", "Comp cards", "For brands", "Studio pages", "Book pages", "How we work"],
@@ -7805,7 +7837,7 @@
     calendar: ["Cover", "Calendar"],
     misc: ["Cover", "One-offs"]
   };
-  const FREE_GROUPS = ["Put it where you want", "Photographs", "Words", "Openers", "Photo stories", "Words and pictures"];
+  const FREE_GROUPS = ["Put it where you want", "Design grids", "Photographs", "Words", "Openers", "Photo stories", "Words and pictures"];
   const OWN_LABEL = { magazine: "Magazine", lookbook: "Lookbook", pitch: "Pitch", moodboard: "Moodboard", shoot: "Shoot plan", calendar: "Calendar", misc: "One-offs" };
   const familyOf = (book) => (book && book.plan && OWN_GROUPS[book.plan] ? book.plan : book && (book.kind === "lookbook" || (!book.kind && book.style === "lookbook")) ? "lookbook" : "magazine");
   const bareGroup = (name) => String(name || "").replace(/^Layouts · /, "");
@@ -8022,7 +8054,7 @@
   // Words that live in contracts.js and are copied into a page when it is made (v616): the location agreement.
   const sourceText = (name) => (name === "location" && window.WPS_LOCATION_AGREEMENT && window.WPS_LOCATION_AGREEMENT.text) || "";
   function startBlocks(key, book, how = "add") {
-    const tpl = FREE_STARTS[key] || [];
+    const tpl = GRID_STARTS[key] ? gridBlocks(key, book) : FREE_STARTS[key] || [];
     const t = how === "layout" ? null : talentOf(book);
     const pick = t ? talentPicker(book, t) : null;
     return tpl.map((b) => {
@@ -9134,6 +9166,152 @@
       fs_swoman: fitSheet("shapedwoman", "front"), fs_swoman_back: fitSheet("shapedwoman", "back"), fs_sman: fitSheet("shapedman", "front"), fs_sman_back: fitSheet("shapedman", "back")
     });
   })();
+  /* ---------- design grids (v643) ------------------------------------------
+     The owner: pages "in Fibonacci grid and other similar design", in any
+     format, each usable on its own inside any book. The layouts above are
+     fractions of the A4 frame, which a square post or a story only centres.
+     These are measured from the page itself, in millimetres, so a Fibonacci
+     square stays square and the grid reaches this page's own margins. Their
+     boxes carry `ex`: draw exactly there (see placeOp). Changing the paper
+     later does not re-measure a page; choosing the layout again does. */
+  const GRID_STARTS = (() => {
+    const photo = ([x, y, w, h]) => ({ k: "photo", x, y, w, h });
+    const words = (role, [x, y, w, h], align) => ({ k: "text", role, x, y, w, h, ...(align ? { style: { align } } : {}) });
+    // The page inside its margins, and the gap between pictures.
+    const area = (W, H) => { const m = Math.min(W, H) * 0.07; return { x: m, y: m, w: W - 2 * m, h: H - 2 * m, gap: Math.min(W, H) * 0.012 }; };
+    /* A grid of cols × rows over a rectangle. Asked for in its upright form;
+       a wide page (flip) gets the same arrangement turned onto its side. The
+       gap comes out of inner edges only, so the outer ones stay on the margin. */
+    const grid = (A, cols, rows, flip) => (cx, cy, cw = 1, ch = 1) => {
+      const [c, r, w, h, nc, nr] = flip ? [cy, cx, ch, cw, rows, cols] : [cx, cy, cw, ch, cols, rows];
+      const uw = A.w / nc, uh = A.h / nr, g = A.gap / 2;
+      const left = A.x + c * uw + (c > 0 ? g : 0), top = A.y + r * uh + (r > 0 ? g : 0);
+      return [left, top, A.x + (c + w) * uw - (c + w < nc ? g : 0) - left, A.y + (r + h) * uh - (r + h < nr ? g : 0) - top];
+    };
+    // A box from one corner to the other, as parts (0–1) of a rectangle; the gap again comes out of inner edges only.
+    const cut = (A, g = A.gap) => (x0, y0, x1, y1) => {
+      const left = A.x + x0 * A.w + (x0 > 0.001 ? g / 2 : 0), top = A.y + y0 * A.h + (y0 > 0.001 ? g / 2 : 0);
+      return [left, top, A.x + x1 * A.w - (x1 < 0.999 ? g / 2 : 0) - left, A.y + y1 * A.h - (y1 < 0.999 ? g / 2 : 0) - top];
+    };
+    return {
+      // Squares of 8, 5, 3 and 2 in a 13 × 8 rectangle (stood up on a tall page), and the 2 × 1 at the spiral's eye for words.
+      gd_spiral: (W, H) => {
+        const A = area(W, H), tall = A.h > A.w, cols = tall ? 8 : 13, rows = tall ? 13 : 8;
+        const u = Math.min(A.w / cols, A.h / rows), x0 = A.x + (A.w - u * cols) / 2, y0 = A.y + (A.h - u * rows) / 2, g = A.gap / 2;
+        const at = (cx, cy, cw, ch) => {
+          const [c, r, w, h] = tall ? [cy, cx, ch, cw] : [cx, cy, cw, ch];
+          return [x0 + c * u + g, y0 + r * u + g, w * u - A.gap, h * u - A.gap];   // taken off all round: squares stay square
+        };
+        return [photo(at(0, 0, 8, 8)), photo(at(8, 0, 5, 5)), photo(at(10, 5, 3, 3)), photo(at(8, 6, 2, 2)), words("body", at(8, 5, 2, 1))];
+      },
+      gd_golden: (W, H) => {
+        const A = area(W, H), tall = A.h >= A.w, PHI = 0.618, g = A.gap;
+        const long = (tall ? A.h : A.w) - g, short = (tall ? A.w : A.h) - g;
+        const a = long * PHI, b = short * PHI;
+        const turn = (x, y, w, h) => (tall ? [A.x + x, A.y + y, w, h] : [A.x + y, A.y + x, h, w]);
+        const across = tall ? A.w : A.h;
+        return [photo(turn(0, 0, across, a)), photo(turn(0, a + g, b, long - a)), words("body", turn(b + g, a + g, short - b, long - a))];
+      },
+      gd_bands: (W, H) => {
+        const A = area(W, H), c = grid(A, 1, 11, A.w > A.h);
+        return [photo(c(0, 0, 1, 5)), photo(c(0, 5, 1, 3)), photo(c(0, 8, 1, 2)), words("kicker", c(0, 10, 1, 1))];
+      },
+      gd_thirds: (W, H) => {
+        const c = grid(area(W, H), 3, 3);
+        return [photo(c(0, 0, 2, 2)), photo(c(2, 0)), photo(c(2, 1)), photo(c(0, 2)), photo(c(1, 2)), words("body", c(2, 2))];
+      },
+      gd_modular: (W, H) => {
+        const A = area(W, H), c = grid(A, 3, 4, A.w > A.h);
+        return [photo(c(0, 0, 2, 2)), photo(c(2, 0)), photo(c(2, 1, 1, 2)), photo(c(0, 2, 1, 2)), photo(c(1, 2)), words("body", c(1, 3, 2, 1))];
+      },
+      gd_halves: (W, H) => {
+        const c = grid({ x: 0, y: 0, w: W, h: H, gap: Math.min(W, H) * 0.008 }, 2, 4, W > H);
+        const [x, y, w, h] = c(1, 3), m = Math.min(W, H) * 0.05;   // the last eighth is for words, held in from the edges
+        return [photo(c(0, 0, 2, 2)), photo(c(0, 2, 1, 2)), photo(c(1, 2)), words("body", [x + m, y + m, w - 2 * m, h - 2 * m])];
+      },
+      // Van de Graaf's page: the picture two thirds of the page each way, a ninth in from the top and the inner side.
+      gd_canon: (W, H) => [photo([W / 9, H / 9, W * 2 / 3, H * 2 / 3]), words("kicker", [W / 9, H * 7 / 9 + H * 0.025, W * 2 / 3, H * 0.035])],
+      /* Rabatment: the painter's square, as wide as the page's short side. What is left of the page takes
+         a second picture and the words; where little is left (a square post) the square is made smaller. */
+      gd_rabat: (W, H) => {
+        const A = area(W, H), tall = A.h >= A.w, g = A.gap;
+        const short = tall ? A.w : A.h, long = tall ? A.h : A.w, side = Math.min(short, long * 0.72);
+        const turn = (x, y, w, h) => (tall ? [A.x + x, A.y + y, w, h] : [A.x + y, A.y + x, h, w]);
+        const rest = long - side - g;
+        if (side < short - g * 3) {
+          return [photo(turn(0, 0, side, side)), photo(turn(side + g, 0, short - side - g, side)), words("body", turn(0, side + g, short, rest))];
+        }
+        const part = (short - g) * 0.618;
+        return [photo(turn(0, 0, short, side)), photo(turn(0, side + g, part, rest)), words("body", turn(part + g, side + g, short - g - part, rest))];
+      },
+      gd_pinwheel: (W, H) => {
+        const c = grid(area(W, H), 3, 3);
+        return [photo(c(0, 0, 2, 1)), photo(c(2, 0, 1, 2)), photo(c(1, 2, 2, 1)), photo(c(0, 1, 1, 2)), words("head", c(1, 1), "center")];
+      },
+      gd_bento: (W, H) => {
+        const A = area(W, H), c = grid(A, 4, 5, A.w > A.h);
+        return [photo(c(0, 0, 3, 3)), photo(c(3, 0, 1, 2)), words("kicker", c(3, 2), "center"), photo(c(0, 3, 2, 2)), photo(c(2, 3, 2, 1)), photo(c(2, 4)), photo(c(3, 4))];
+      },
+      gd_mondrian: (W, H) => {
+        const c = cut(area(W, H), Math.min(W, H) * 0.022);
+        return [photo(c(0, 0, 0.64, 0.58)), words("body", c(0, 0.58, 0.28, 1)), photo(c(0.28, 0.58, 0.64, 1)), photo(c(0.64, 0, 1, 0.3)), photo(c(0.64, 0.3, 1, 0.76)), words("kicker", c(0.64, 0.76, 1, 1))];
+      },
+      gd_swiss: (W, H) => {
+        const A = area(W, H);
+        if (A.w > A.h) {
+          const c = grid(A, 8, 4);
+          return [photo(c(0, 0, 4, 4)), words("head", c(4, 0, 4, 1)), photo(c(4, 1, 4, 2)), words("body", c(4, 3, 2, 1)), words("body", c(6, 3, 2, 1))];
+        }
+        const c = grid(A, 4, 8);
+        return [photo(c(0, 0, 4, 5)), words("head", c(0, 5, 2, 1)), words("body", c(0, 6, 1, 2)), words("body", c(1, 6, 1, 2)), photo(c(2, 5, 2, 3))];
+      },
+      gd_columns: (W, H) => {
+        const c = cut(area(W, H));
+        return [photo(c(0, 0, 1, 0.56)), words("head", c(0, 0.56, 1, 0.66)), words("body", c(0, 0.66, 1 / 3, 1)), words("body", c(1 / 3, 0.66, 2 / 3, 1)), words("body", c(2 / 3, 0.66, 1, 1))];
+      },
+      gd_masonry: (W, H) => {
+        const c = cut(area(W, H));
+        return [...[[0, 0.54], [1, 0.34], [2, 0.47]].flatMap(([i, at]) => [photo(c(i / 3, 0, (i + 1) / 3, at)), photo(c(i / 3, at, (i + 1) / 3, 0.9))]), words("body", c(0, 0.9, 1, 1))];
+      },
+      // Three equal panels, never taller than 2.4 times their width, hung in the middle of the page with one line under them.
+      gd_triptych: (W, H) => {
+        const A = area(W, H), w = (A.w - 2 * A.gap) / 3, h = Math.min(A.h * 0.86, w * 2.4), line = A.h * 0.05;
+        const y = A.y + (A.h - h - A.gap - line) / 2;
+        return [...[0, 1, 2].map((i) => photo([A.x + i * (w + A.gap), y, w, h])), words("kicker", [A.x, y + h + A.gap, A.w, line], "center")];
+      },
+      gd_contact: (W, H) => {
+        const A = area(W, H), wide = A.w > A.h, cols = wide ? 4 : 3, rows = wide ? 3 : 4;
+        const c = grid({ x: A.x, y: A.y + A.h * 0.1, w: A.w, h: A.h * 0.9, gap: A.gap * 2 }, cols, rows);
+        return [words("head", [A.x, A.y, A.w, A.h * 0.08]), ...Array.from({ length: cols * rows }, (_, i) => photo(c(i % cols, Math.floor(i / cols))))];
+      },
+      gd_checker: (W, H) => {
+        const A = area(W, H), cols = A.w > A.h ? 3 : 2, c = grid(A, cols, 6 / cols);
+        return Array.from({ length: 6 }, (_, i) => {
+          const x = i % cols, y = Math.floor(i / cols);
+          return (x + y) % 2 ? words("body", c(x, y)) : photo(c(x, y));
+        });
+      },
+      gd_steps: (W, H) => {
+        const c = cut(area(W, H));
+        return [photo(c(0, 0, 0.52, 0.36)), words("head", c(0.52, 0, 1, 0.2)), photo(c(0.24, 0.36, 0.76, 0.64)), words("body", c(0, 0.76, 0.48, 1)), photo(c(0.48, 0.64, 1, 1))];
+      },
+      gd_hero: (W, H) => {
+        const c = cut(area(W, H));
+        return [photo(c(0, 0, 1, 0.68)), ...[0, 1, 2, 3].map((i) => photo(c(i / 4, 0.68, (i + 1) / 4, 0.88))), words("body", c(0, 0.88, 1, 1))];
+      },
+      gd_axis: (W, H) => {
+        const c = cut(area(W, H));
+        return [words("head", c(0.1, 0, 0.9, 0.1), "center"), photo(c(0.14, 0.1, 0.86, 0.64)), photo(c(0.14, 0.64, 0.5, 0.84)), photo(c(0.5, 0.64, 0.86, 0.84)), words("intro", c(0.2, 0.86, 0.8, 1), "center")];
+      }
+    };
+  })();
+  // A grid's boxes for this book's page, as fractions of the A4 frame like every other box (they may reach outside it).
+  function gridBlocks(key, book) {
+    const G = geometry(book), r = (v) => Math.round(v * 10000) / 10000;
+    return GRID_STARTS[key](G.W, G.H).map((b) => ({ ...b, ex: 1, x: r((b.x - G.ox) / G.Wa), y: r((b.y - G.oy) / G.Ha), w: r(b.w / G.Wa), h: r(b.h / G.Ha) }));
+  }
+  // So the menus can draw their small pictures, and "Layout" accepts them: as they fall on an upright A4.
+  Object.keys(GRID_STARTS).forEach((k) => { FREE_STARTS[k] = gridBlocks(k, { paper: "a4", orientation: "portrait" }); });
   // A layout's small picture, worked out from the layout itself.
   function layoutIconSpec(blocks) {
     const r = (v) => Math.round(v * 10) / 10;

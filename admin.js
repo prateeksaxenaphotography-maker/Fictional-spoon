@@ -1315,6 +1315,11 @@ function cleanStudioPortfolios(o) {
       if (typeof x.g === "string" && /^[a-z0-9]{1,12}$/i.test(x.g)) one.g = x.g;
       if (x.lock === true) one.lock = true;
       if (x.hide === true) one.hide = true;
+      // A design grid's box (v643): measured from the page, so drawn exactly there. On a very wide page it sits further outside the A4 frame.
+      if (x.ex === 1) {
+        one.ex = 1; one.x = frac(x.x, -3, 4, 0); one.y = frac(x.y, -3, 4, 0); one.w = frac(x.w, 0.01, 6, 0.3);
+        if (one.h !== undefined) one.h = frac(x.h, 0.01, 6, 0.2);
+      }
       // Effects (v561): a shadow, an outline (words and shapes), a blend.
       const colourOk = (c) => L2.fills.includes(c) || /^#[0-9a-f]{6}$/i.test(String(c || ""));
       if (x.shadow && typeof x.shadow === "object") {
