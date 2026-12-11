@@ -1436,7 +1436,11 @@
      A book is a cover plus its page entries. A spread takes two pages. */
   // A spread and a two-page story each take two pages.
   const pageSpan = (pg) => (pg && (pg.type === "spread" || pg.type === "article") ? 2 : 1);
-  const renderedCount = (book) => 1 + book.pages.reduce((n, pg) => n + pageSpan(pg), 0);
+  // A book may go without its cover (v644): its first page is then page 1. The cover's design is kept, to put back.
+  const hasCover = (book) => !(book && book.noCover === true && book.pages && book.pages.length);
+  const coverPages = (book) => (hasCover(book) ? 1 : 0);
+  const faceOf = (book) => (hasCover(book) ? -1 : 0);          // the page a book is pictured by
+  const renderedCount = (book) => coverPages(book) + book.pages.reduce((n, pg) => n + pageSpan(pg), 0);
 
   // Where each photo goes on a page, in mm inside the box (x0, y0, W, H).
   // Chooses from the shapes of the photos on it, as a picture editor would.
@@ -4300,7 +4304,7 @@
      longer ends in "…". */
   const CONT_SOURCES = ["story", "article", "letter"];
   const contField = (pg) => (pg && pg.type === "note" ? "note" : "body");
-  const firstPageNo = (book, i) => { let n = 1; for (let k = 0; k < i; k++) n += pageSpan(book.pages[k]); return n + 1; };
+  const firstPageNo = (book, i) => { let n = coverPages(book); for (let k = 0; k < i; k++) n += pageSpan(book.pages[k]); return n + 1; };
   const continues = (book, entry) => { const i = book.pages.indexOf(entry); const nx = i >= 0 ? book.pages[i + 1] : null; return !!nx && nx.type === "more"; };
   function restAfter(text, printed) {
     const paras = paragraphs(text);
@@ -4317,7 +4321,7 @@
   function contentsItems(book) {
     const one = (v) => oneParagraph(v).join(" ").trim();
     const out = [];
-    let n = 1, looks = 0;
+    let n = coverPages(book), looks = 0;
     book.pages.forEach((pg) => {
       const first = n + 1; n += pageSpan(pg);
       if (!pg) return;
@@ -5835,7 +5839,7 @@
   // warnings: page number → cuts. Needs the fonts loaded.
   function bookCuts(book) {
     const out = [];
-    let n = 1;
+    let n = coverPages(book);
     for (const pg of book.pages) {
       const first = n + 1; n += pageSpan(pg);
       if (n > MAX_PAGES) break;
@@ -5904,7 +5908,7 @@
     let n = 0;
     const want = (i) => only === null || (Array.isArray(only) ? only.includes(i) : only === i);
     // Cover
-    if (want(-1)) {
+    if (want(-1) && hasCover(book)) {
       const layout = coverLayoutOf(book);
       if (layout === "custom") await fetched(coverEntry(book)); else if (book.cover && layout !== "poster") await imgOf(book.cover);
       const page = await inTurn(null, 1, async () => {
@@ -5921,7 +5925,7 @@
       });
       yield { page, index: -1, n: 1 };
     }
-    n = 1;
+    n = coverPages(book);
     for (let i = 0; i < book.pages.length; i++) {
       const entry = book.pages[i];
       if (n + pageSpan(entry) > MAX_PAGES) break;
@@ -7815,6 +7819,8 @@
      be given a proper cover (the owner, Sep 29 2026: "option to add cover
      page is also missing"): the hand-made cover becomes the first page. */
   const COVER_ITEM = { group: "Cover", items: [["cover", "Cover in front", "A cover before what is on the first page now, which moves to page 2 unchanged. It starts as one photograph filling the page; change its look on the cover's own panel."]] };
+  // A book whose cover was removed (v644) is offered it back.
+  const BACK_ITEM = { group: "Cover", items: [["cover", "Put the cover back", "The cover you removed returns, as it was, in front of the first page."]] };
   /* Which templates a book is offered (v581, the owner: "i opened pitch why am i getting a magazine template, or a
      look book template in it or a moodboard", and "for free things make a section called miscellaneous"): its own
      kind's first, then the free pages and layouts every book shares, under Miscellaneous; another kind's, never. A
@@ -7853,7 +7859,7 @@
     return [...menu.filter((g) => isOwnGroup(book, g.group)).sort((a, b) => rank(a) - rank(b)), ...menu.filter((g) => !isOwnGroup(book, g.group)).sort((a, b) => freeRank(a) - freeRank(b))];
   };
   const addMenuBase = (book) => {
-    const withCover = (menu) => (coverLayoutOf(book) === "custom" ? [COVER_ITEM, ...menu] : menu);
+    const withCover = (menu) => (!hasCover(book) ? [BACK_ITEM, ...menu] : coverLayoutOf(book) === "custom" ? [COVER_ITEM, ...menu] : menu);
     const m = forOf(book);
     if (!m) return withCover(ADD_MENU);
     const menu = ADD_MENU.map((g) => ({
@@ -9166,6 +9172,26 @@
       fs_swoman: fitSheet("shapedwoman", "front"), fs_swoman_back: fitSheet("shapedwoman", "back"), fs_sman: fitSheet("shapedman", "front"), fs_sman_back: fitSheet("shapedman", "back")
     });
   })();
+  /* ---------- a page's arrangement mirrored (v644) ----------------------------
+     Left to right ("lr") or top to bottom ("ud"), about the middle of the page.
+     The boxes move; photographs and words are never printed back to front. */
+  function mirrorBlocks(blocks, way) {
+    const lr = way === "lr", r4 = (v) => Math.round(v * 10000) / 10000;
+    for (const b of blocks) {
+      if (!b) continue;
+      if (lr) b.x = r4(1 - b.x - (b.w || 0)); else b.y = r4(1 - b.y - (b.h || 0));
+      if (b.r && Math.abs(b.r) < 180) b.r = -b.r;
+      if (lr && b.k === "text" && b.style && (b.style.align === "left" || b.style.align === "right")) b.style = { ...b.style, align: b.style.align === "left" ? "right" : "left" };
+      if (b.k !== "line") continue;
+      const path = linePath(b);
+      if (path === "d" || path === "u") b.path = path === "d" ? "u" : "d";
+      if (path === "free" && Array.isArray(b.pts)) b.pts = b.pts.map(([x, y]) => (lr ? [r4(1 - x), y] : [x, r4(1 - y)]));
+      if (path === "wave" || (path === "curve" && !lr)) b.bend = -lineBend(b);
+      // An arrowhead stays on the end of the line where you would now see it.
+      if ((lr ? path !== "v" && path !== "free" : path === "v") && (b.ends === "start" || b.ends === "end")) b.ends = b.ends === "start" ? "end" : "start";
+    }
+    return blocks;
+  }
   /* ---------- design grids (v643) ------------------------------------------
      The owner: pages "in Fibonacci grid and other similar design", in any
      format, each usable on its own inside any book. The layouts above are
@@ -10846,7 +10872,7 @@
             if (!box.isConnected || token !== previewToken) return;
             let v; try { v = JSON.parse(t.json); } catch (e) { continue; }
             try {
-              for await (const r of renderPages(v, { dpi: 22, cache, only: -1 })) {
+              for await (const r of renderPages(v, { dpi: 22, cache, only: faceOf(v) })) {
                 const slot = box.querySelector(`[data-tplpic="${window.CSS && window.CSS.escape ? window.CSS.escape(t.id) : t.id}"]`);
                 if (slot && box.isConnected && token === previewToken) slot.replaceChildren(r.page.canvas);
               }
@@ -11025,7 +11051,7 @@
           if (token !== listToken || book) return;
           const slot = root.querySelector(`.sb-cardcover[data-open="${window.CSS && window.CSS.escape ? window.CSS.escape(v.id) : v.id}"]`);
           if (!slot) continue;
-          try { for await (const r of renderPages(v, { dpi: 22, cache, only: -1 })) { if (token === listToken) slot.replaceChildren(r.page.canvas); } } catch (e) { slot.replaceChildren(); }
+          try { for await (const r of renderPages(v, { dpi: 22, cache, only: faceOf(v) })) { if (token === listToken) slot.replaceChildren(r.page.canvas); } } catch (e) { slot.replaceChildren(); }
         }
       })();
     }
@@ -11056,7 +11082,7 @@
       // previous book back into this one's place.
       history.past.length = 0; history.future.length = 0; lastMark = 0;
       book = b; sel = book.pages.length ? 0 : -1; active = 0; filter = ""; pickerOpen = null; tab = "page";
-      if (at && typeof at.sel === "number" && at.sel >= -1 && at.sel < book.pages.length) sel = at.sel;
+      if (at && typeof at.sel === "number" && at.sel >= faceOf(book) && at.sel < book.pages.length) sel = at.sel;
       if (at && (at.tab === "design" || at.tab === "page")) tab = at.tab;
       dirty = isNew;
       if (isNew) persist("New book saved on this device");
@@ -11410,6 +11436,7 @@
       for (const k of Object.keys(book)) delete book[k];
       Object.assign(book, was);
       if (sel >= book.pages.length) sel = book.pages.length - 1;
+      if (sel < 0 && !hasCover(book)) sel = 0;
       // Keep hold of the thing that was chosen, if it is still there.
       const fp = freePage();
       blockSel = fp && blockSel >= 0 ? Math.min(blockSel, blocksOf(fp).length - 1) : -1;
@@ -11481,7 +11508,7 @@
         const cache = new Map();
         for (const [i, r] of all.slice(0, 24).entries()) {
           const slot = list.querySelector(`[data-pic="${i}"]`); if (!slot) continue;
-          try { const v = JSON.parse(r.json); for await (const x of renderPages(v, { dpi: 14, cache, only: -1 })) { if (slot.isConnected) slot.replaceChildren(x.page.canvas); } } catch (e) { /* no picture, still listed */ }
+          try { const v = JSON.parse(r.json); for await (const x of renderPages(v, { dpi: 14, cache, only: faceOf(v) })) { if (slot.isConnected) slot.replaceChildren(x.page.canvas); } } catch (e) { /* no picture, still listed */ }
         }
         list.querySelectorAll("[data-hist-restore]").forEach((btn) => btn.addEventListener("click", async () => {
           const r = all[+btn.dataset.histRestore]; if (!r) return;
@@ -12853,7 +12880,7 @@
       return entry;
     }
     const addPics = new Map();   // look + item → the canvases drawn for it
-    const addLookKey = () => JSON.stringify([book.style, book.colourway, book.paper, book.paperW, book.paperH, book.orientation, book.bg || "", book.edgeBar, book.typeset || null, bookPhotoIds(book).slice(0, 6)]);
+    const addLookKey = () => JSON.stringify([book.style, book.colourway, book.paper, book.paperW, book.paperH, book.orientation, book.bg || "", book.noCover, book.edgeBar, book.typeset || null, bookPhotoIds(book).slice(0, 6)]);
     function openAdd() {
       const menu = $("#sbAddMenu");
       const count = renderedCount(book);
@@ -12951,7 +12978,7 @@
           let entry = null;
           if (want.startsWith("tpl:")) { const t = pageTpls.find((x) => x.id === want.slice(4)); try { entry = t ? JSON.parse(t.json) : null; } catch (e) { entry = null; } }
           else entry = sampleEntry(want);
-          if (want === "cover") { const v = JSON.parse(JSON.stringify(book)); delete v.coverLayout; delete v.coverPage; v.cover = v.cover || (samplePhotos(1)[0] || null); try { for await (const r of renderPages(v, { dpi: 14, cache: cache2, only: -1, blank: true })) { addPics.set(key, [r.page.canvas]); place(btn, [r.page.canvas]); } } catch (e) { /* the drawing stays */ } continue; }
+          if (want === "cover") { const v = JSON.parse(JSON.stringify(book)); if (v.noCover) delete v.noCover; else { delete v.coverLayout; delete v.coverPage; } v.cover = v.cover || (samplePhotos(1)[0] || null); try { for await (const r of renderPages(v, { dpi: 14, cache: cache2, only: -1, blank: true })) { addPics.set(key, [r.page.canvas]); place(btn, [r.page.canvas]); } } catch (e) { /* the drawing stays */ } continue; }
           if (!entry) continue;
           const v = { ...JSON.parse(JSON.stringify(book)), pages: [entry] };
           const got = [];
@@ -13000,7 +13027,7 @@
       const pages = [];
       if (chapter) { const al = lib.albums.find((a) => a.id === albumId); pages.push({ type: "divider", heading: String(tAuto ? forOf(book).name : ((al && al.name) || "Selected work")).slice(0, 60), line: "" }); }
       // The page number the next page would start on, to keep a spread off the fold.
-      const startNo = () => { let n = 1; for (let k = 0; k < at0; k++) n += pageSpan(book.pages[k]); for (const pg of pages) n += pageSpan(pg); return n + 1; };
+      const startNo = () => { let n = coverPages(book); for (let k = 0; k < at0; k++) n += pageSpan(book.pages[k]); for (const pg of pages) n += pageSpan(pg); return n + 1; };
       let i = 0, k = 0;
       while (i < list.length) {
         const a = list[i], b2 = list[i + 1], c = list[i + 2], d = list[i + 3];
@@ -13030,6 +13057,15 @@
     function addPage(want) {
       // A cover in front of a hand-made one (see COVER_ITEM).
       if (want === "cover") {
+        if (!hasCover(book)) {
+          if (renderedCount(book) + 1 > MAX_PAGES) { API.toast(`A book holds ${MAX_PAGES} pages at most, cover included.`); return; }
+          mark(); delete book.noCover; flush();
+          closeInline(false); photoSel = null; pageHint("");
+          sel = -1; active = 0; pickerOpen = null; blockSel = -1;
+          setTabPage(); change({ rail: true }); drawInspector();
+          API.toast("The cover is back · Ctrl+Z to undo");
+          return;
+        }
         if (coverLayoutOf(book) !== "custom") { API.toast("The book has its cover already: it is the first page."); return; }
         mark();
         const card = { type: "free", blocks: ((book.coverPage && book.coverPage.blocks) || []).map((b) => ({ ...b })) };
@@ -13118,7 +13154,7 @@
     function setTabPage() { const t = $("#sbTabPage"); if (t && tab !== "page") t.click(); }
 
     function select(i) {
-      if (i === sel) return;
+      if (i === sel || (i < 0 && !hasCover(book))) return;
       closeAdd(false);
       flush();
       const fromRail = document.activeElement && document.activeElement.closest && document.activeElement.closest("#sbPages");
@@ -13176,7 +13212,7 @@
     function facing(i) {
       if (i < 0) return [-1];
       const nums = [];
-      let n = 1;
+      let n = coverPages(book);
       book.pages.forEach((pg, k) => { const first = n + 1; n += pageSpan(pg); nums.push({ k, first, last: n }); });
       const me = nums.find((x) => x.k === i); if (!me) return [i];
       if (me.last > me.first) return [i];                       // a spread is its own pair
@@ -13211,7 +13247,7 @@
       const pair = facing(readAt);
       let next = readAt;
       if (by > 0) { const last = Math.max(...pair); next = last + 1; if (next >= book.pages.length) return; }
-      else { const first = Math.min(...pair); next = first - 1; if (next < -1) return; }
+      else { const first = Math.min(...pair); next = first - 1; if (next < faceOf(book)) return; }
       readAt = next; drawRead();
     }
     async function drawRead() {
@@ -13223,14 +13259,14 @@
       box.replaceChildren(...got.map((r) => r.page.canvas));
       const t = $("#sbReadTitle"); if (t) t.textContent = got.length > 1 ? `Pages ${pad2(got[0].n)}–${pad2(got[got.length - 1].n)}` : `Page ${pad2(got[0] ? got[0].n : 1)}`;
       const prev = $("#sbReadPrev"), next = $("#sbReadNext");
-      if (prev) prev.disabled = Math.min(...pair) <= -1;
+      if (prev) prev.disabled = Math.min(...pair) <= faceOf(book);
       if (next) next.disabled = Math.max(...pair) >= book.pages.length - 1;
     }
     // A two-page spread or story only sits side by side when it starts on a
     // left-hand page — an even number, the cover being 1. Started on an odd
     // page, its halves land either side of a page turn.
     function firstPageOf(i) {
-      let n = 1;
+      let n = coverPages(book);
       for (let k = 0; k < book.pages.length; k++) { const first = n + 1; if (k === i) return first; n += pageSpan(book.pages[k]); }
       return -1;
     }
@@ -13244,12 +13280,22 @@
       change({ rail: true }); drawInspector(); remember();
       API.toast("An empty page went in before it · Ctrl+Z to undo");
     }
+    // The cover taken off (v644). Its design stays with the book, so Add page can put it back.
+    function removeCover() {
+      if (!book.pages.length) { API.toast("The cover is the only page. Add a page first, then remove it."); return; }
+      flush(); mark();
+      closeInline(false); photoSel = null; pageHint("");
+      book.noCover = true;
+      sel = 0; active = 0; pickerOpen = null; blockSel = -1;
+      change({ rail: true }); drawInspector(); remember();
+      API.toast("Cover removed · your first page is now page 1 · Add page → Cover puts it back");
+    }
     const splitHtml = (i) => (splitByTurn(i) ? `<p class="sb-warn" id="sbSplit">This starts on page ${pad2(firstPageOf(i))}, a right-hand page, so its two halves would be on either side of a page turn. Move it, or put a page before it, so it starts on an even page.</p>
       <p><button type="button" class="sb-btn" id="sbPadBefore">Put an empty page before it</button></p>` : "");
     const wireSplit = (i) => { const b = $("#sbPadBefore"); if (b) b.addEventListener("click", () => padBefore(i)); };
     function pageNumbers() {
-      const out = [{ i: -1, n: "01", entry: null }];
-      let n = 1;
+      const out = hasCover(book) ? [{ i: -1, n: "01", entry: null }] : [];
+      let n = coverPages(book);
       book.pages.forEach((pg, i) => {
         const first = n + 1; n += pageSpan(pg);
         out.push({ i, entry: pg, n: pageSpan(pg) === 2 ? `${pad2(first)}–${pad2(n)}` : pad2(first) });
@@ -13269,6 +13315,8 @@
             <button type="button" data-down="${it.i}" aria-label="Move this page later" title="Move later" ${it.i === book.pages.length - 1 ? "disabled" : ""}>${uiIc("arrowDown")}</button>
             <button type="button" data-dupe="${it.i}" aria-label="Duplicate this page" title="${it.entry && it.entry.type === "end" ? "A book has one end page" : "Duplicate"}" ${renderedCount(book) + pageSpan(it.entry) > MAX_PAGES || (it.entry && it.entry.type === "end") ? "disabled" : ""}>${uiIc("copy")}</button>
             <button type="button" data-rm="${it.i}" aria-label="Remove this page" title="Remove this page">${uiIc("trash")}</button>
+          </span>` : ""}${sel === it.i && it.i < 0 && book.pages.length ? `<span class="sb-pgacts">
+            <button type="button" data-rmcover aria-label="Remove the cover" title="Remove the cover">${uiIc("trash")}</button>
           </span>` : ""}
         </li>`).join("");
       list.querySelectorAll("li").forEach((li) => {
@@ -13292,6 +13340,7 @@
         focusAct("dupe");
       }));
       wireRailDrag(list);
+      list.querySelectorAll("[data-rmcover]").forEach((b) => b.addEventListener("click", removeCover));
       list.querySelectorAll("[data-rm]").forEach((b) => b.addEventListener("click", () => {
         const i = +b.dataset.rm;
         const pg = book.pages[i];
@@ -13303,6 +13352,7 @@
         mark();
         const n = (pageNumbers().find((x) => x.i === i) || {}).n;
         book.pages.splice(i, 1);
+        if (!book.pages.length) delete book.noCover;   // a book is never empty: its cover comes back
         sel = Math.min(i, book.pages.length - 1);
         active = 0; blockSel = -1;
         change(); drawInspector(); remember();
@@ -13313,7 +13363,7 @@
       const count = renderedCount(book);
       const c = $("#sbCount"); if (c) c.textContent = `${count} page${count === 1 ? "" : "s"}`;
       const prev = $("#sbPrev"), next = $("#sbNext");
-      if (prev) prev.disabled = sel <= -1;
+      if (prev) prev.disabled = sel <= faceOf(book);
       if (next) next.disabled = sel >= book.pages.length - 1;
       const it = pageNumbers().find((x) => x.i === sel);
       const title = $("#sbStageTitle"); if (title && it) title.textContent = `Page ${it.n} · ${it.entry ? PAGE_LABEL[it.entry.type] : "Cover"}`;
@@ -14092,7 +14142,7 @@
         const layout = coverLayoutOf(book);
         box.innerHTML = `<div class="sb-field"><span class="sb-label">Cover layout</span>
             <div class="sb-seg sb-seg-sm" role="radiogroup" aria-label="Cover layout">${COVER_LAYOUTS.map(([k, nm]) => `<button type="button" role="radio" data-coverlayout="${k}" aria-checked="${layout === k}">${nm}</button>`).join("")}</div>
-            <p class="sb-hint">${esc(COVER_LAYOUT_NOTE[layout])}</p></div>`
+            <p class="sb-hint">${esc(COVER_LAYOUT_NOTE[layout])}</p>${book.pages.length ? `<p><button type="button" class="sb-btn" id="sbRmCover">${uiIc("trash")}Remove the cover</button></p>` : ""}</div>`
           + (layout === "custom" ? `<div id="sbCoverFree"></div>` : `
           ${fieldHtml({ k: "title", label: "Title", ctl: "input" }, book.title || "", 80)}
           ${fieldHtml({ k: "subtitle", label: "Line under the title", ctl: "input" }, book.subtitle || "", 120)}
@@ -14107,6 +14157,7 @@
           change({ rail: true }); drawInspector();
           const again = $(`[data-coverlayout="${k}"]`); if (again) again.focus();
         }));
+        { const rm = $("#sbRmCover"); if (rm) rm.addEventListener("click", removeCover); }
         if (layout === "custom") { drawFreeFields($("#sbCoverFree"), coverEntry(book)); return; }
         wireField($("#sbF_title"), (v) => { book.title = v; }, 80);
         wireField($("#sbF_subtitle"), (v) => { book.subtitle = v; }, 120);
@@ -14708,6 +14759,9 @@
         ${b ? "" : `<details class="sb-pick sb-layouts"><summary>Change the layout</summary>
           ${layoutGroupsFor(book).map((g) => `<p class="sb-label">${esc(g.group)}</p><div class="sb-layoutgrid">${g.items.map(([k, n]) => `<button type="button" class="sb-layoutbtn" data-layout="${k}" title="${esc(n)}">${addIcon(`free:${k}`)}<span>${esc(n)}</span></button>`).join("")}</div>`).join("")}
           <p class="sb-hint">Your photographs and words move into the new layout, headlines to headlines and photographs in order; anything it has no place for stays where it is. Ctrl+Z goes back.</p></details>`}
+        ${b || ml || !blocks.length ? "" : `<div class="sb-field"><span class="sb-label">Turn this page's arrangement</span>
+          <div class="sb-seg sb-seg-sm" role="group" aria-label="Turn this page's arrangement"><button type="button" data-turnpage="lr">⇆ Mirror left–right</button><button type="button" data-turnpage="ud">⇅ Flip up–down</button></div>
+          <p class="sb-hint">The boxes move to the other side. Photographs and words are not reversed. Ctrl+Z goes back.</p></div>`}
         <div class="sb-tools">
           <button type="button" data-addblk="text">${uiIc("type", 20)}<span>Words</span></button>
           <button type="button" data-addblk="photo">${uiIc("image", 20)}<span>Photo</span></button>
@@ -14813,6 +14867,15 @@
       placeInsert(box);
       $$("[data-addblk]").forEach((x) => x.addEventListener("click", () => { if (x.dataset.addblk === "draw") { setDrawing(!drawing); return; } if (x.dataset.addblk === "paste") { pasteFromButton(); return; } addBlock(x.dataset.addblk); }));
       box.querySelectorAll("[data-layout]").forEach((x) => x.addEventListener("click", () => applyLayout(entry, x.dataset.layout)));
+      box.querySelectorAll("[data-turnpage]").forEach((x) => x.addEventListener("click", () => {
+        const way = x.dataset.turnpage;
+        mark();
+        mirrorBlocks(blocksOf(entry), way);
+        blockSel = -1; multi = null;
+        change({ rail: true }); drawLayer(); drawInspector();
+        API.toast(way === "lr" ? "Mirrored left to right · Ctrl+Z to go back" : "Flipped top to bottom · Ctrl+Z to go back");
+        const again = $(`[data-turnpage="${way}"]`); if (again) again.focus();
+      }));
       $$("[data-pickblk]").forEach((x) => x.addEventListener("click", (ev) => {
         const i = +x.dataset.pickblk;
         // Shift-click in the list chooses several too; a plain click, just that one (even inside a group).
@@ -15601,7 +15664,7 @@
     async function drawStylePics(force) {
       const panel = $("#sbPanelDesign"); if (!panel || panel.hidden || !panel.querySelector(".sb-stylepic")) return;   // drawn when Design is looked at
       const first = book.pages.findIndex((pg) => pg && pageSpan(pg) === 1);
-      const sig = JSON.stringify([book.colourway, book.orientation, book.paper, book.paperW, book.paperH, book.title, book.subtitle, book.cover, book.coverLayout, book.coverText, book.coverStyle, book.bg, first >= 0 ? book.pages[first] : null]);
+      const sig = JSON.stringify([book.colourway, book.orientation, book.paper, book.paperW, book.paperH, book.title, book.subtitle, book.cover, book.coverLayout, book.noCover, book.coverText, book.coverStyle, book.bg, first >= 0 ? book.pages[first] : null]);
       if (!force && sig === stylePicsFor && !panel.querySelector(".sb-stylepic:empty")) return;
       stylePicsFor = sig;
       const token = ++stylePicToken, cache = new Map(), snap = JSON.parse(JSON.stringify(book));
@@ -15716,7 +15779,7 @@
         const g = $(`.sb-group[data-group="${group}"]`); if (g && !g.open) g.open = true;
         const el = $(selector); if (el) { el.scrollIntoView({ block: "center" }); el.click(); }
       };
-      add("Go to the cover", "Pages", () => select(-1));
+      if (hasCover(book)) add("Go to the cover", "Pages", () => select(-1));
       book.pages.forEach((pg, i) => add(`Go to page ${pad2(firstPageOf(i))} · ${railLabel(pg)}`, "Pages", () => select(i)));
       addMenuFor(book).forEach((g) => g.items.forEach(([k, n]) => add(`Add ${/^Layouts/.test(g.group) ? "a layout" : "a page"}: ${n}`, g.group.replace(/^Layouts · /, "Layouts: "), () => addPage(k))));
       const e = curEntry();
@@ -16370,8 +16433,8 @@
           if (hidden.length) out.push({ i: -1, text: `${hidden.length} photograph${hidden.length === 1 ? " comes" : "s come"} from an album hidden from your site — hidden albums can still be downloaded by anyone who finds them; for work that isn't out yet, add the files from this computer instead` });
         }
       }
-      const cl = coverLayoutOf(b);
-      if (cl !== "custom" && cl !== "poster" && b.cover && !lib.byId.has(b.cover.id)) out.push({ i: -1, text: `Cover: ${goneWhy(b.cover.id)}` });
+      const cl = hasCover(b) ? coverLayoutOf(b) : "";   // no cover: nothing of it to check
+      if (cl && cl !== "custom" && cl !== "poster" && b.cover && !lib.byId.has(b.cover.id)) out.push({ i: -1, text: `Cover: ${goneWhy(b.cover.id)}` });
       if (cl === "custom") {
         const ce = { ...(b.coverPage || {}), type: "free" };
         const blocks = freeBlocks(ce);
@@ -16380,7 +16443,7 @@
         if (blocks.some((b2) => b2.k === "photo" && !b2.hide && !(b2.p && b2.p.id))) out.push({ i: -1, text: "Cover: a photo box with no photo chosen" });
         for (const c of planFree(b, ce).cuts) { const info = planFree(b, ce).fields[c.field]; const miss = info ? info.total - info.printed : 0; out.push({ i: -1, text: `Cover: a box of words is too long${miss ? ` (${miss} word${miss === 1 ? "" : "s"} won't print)` : ""}` }); }
       }
-      let n = 1;
+      let n = coverPages(b);
       for (let i = 0; i < b.pages.length; i++) {
         const pg = b.pages[i];
         const first = n + 1; n += pageSpan(pg);
@@ -16463,8 +16526,8 @@
       const places = new Map();
       const note = (id, where) => { if (!id) return; if (!places.has(id)) places.set(id, []); places.get(id).push(where); };
       const nth = (k) => ["1st", "2nd", "3rd", "4th", "5th", "6th"][k] || `${k + 1}th`;
-      if (b.cover) note(b.cover.id, "the cover");
-      let n = 1;
+      if (hasCover(b) && b.cover) note(b.cover.id, "the cover");
+      let n = coverPages(b);
       for (const pg of b.pages || []) {
         const first = n + 1; n += pageSpan(pg);
         if (n > MAX_PAGES) break;
@@ -16649,7 +16712,7 @@
     function wrapFacts(b, pref) {
       const last = b.pages[b.pages.length - 1];
       const backAt = last && last.type === "end" && last.layout === "back" ? b.pages.length - 1 : -1;
-      const inside = Math.max(0, renderedCount(b) - 1 - (backAt >= 0 ? 1 : 0));
+      const inside = Math.max(0, renderedCount(b) - coverPages(b) - (backAt >= 0 ? 1 : 0));
       const leaves = Math.ceil(inside / 2);
       const cal = (WRAP_PAPERS.find(([k]) => k === pref.paper) || WRAP_PAPERS[1])[2];
       const hard = pref.bind === "hard";
@@ -16661,7 +16724,7 @@
     }
     function wrapNote() {
       const el = $("#sbWrapNote"), sec = $("#sbWrapSec"); if (!el || !book) return;
-      if (sec) sec.hidden = isSocial(book);
+      if (sec) sec.hidden = isSocial(book) || !hasCover(book);
       const pref = wrapPrefs(), f = wrapFacts(book, pref);
       $$("[data-bind]").forEach((x) => x.setAttribute("aria-checked", String(x.dataset.bind === pref.bind)));
       const ps = $("#sbWrapPaper"); if (ps) ps.value = pref.paper;
@@ -16671,6 +16734,7 @@
     }
     const spineWords = (b) => [b.title || b.name, forOf(b) ? (forOf(b).name || "") : studio()].filter(Boolean).join("   ·   ");
     async function downloadWrap(btn) {
+      if (!hasCover(book)) { API.toast("This book has no cover to wrap."); return; }
       flush();
       const snap = JSON.parse(JSON.stringify(book));
       const pref = wrapPrefs(), f = wrapFacts(snap, pref);

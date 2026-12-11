@@ -875,6 +875,7 @@ if (books !== undefined && books !== null) {
       if (b.schema !== undefined && !(Number.isInteger(b.schema) && b.schema >= 1 && b.schema <= 99)) fail(`studio portfolio book ${name} has a schema mark ${JSON.stringify(b.schema)}; it must be a whole number from 1 to 99`);
       if (b.pages.some((pg) => pg && pg.type === "free") && !(b.schema >= 1)) fail(`studio portfolio book ${name} has an Anything page but no schema mark; the app writes schema: 1 for one, and CI needs it to catch an out-of-date tab dropping the page`);
       if (b.coverLayout !== undefined && !["photo", "framed", "poster", "custom"].includes(b.coverLayout)) fail(`studio portfolio book ${name} has a cover layout ${JSON.stringify(b.coverLayout)}; the app writes photo, framed, poster or custom, and nothing for the style's own`);
+      if (b.noCover !== undefined && b.noCover !== true) fail(`studio portfolio book ${name} writes noCover ${JSON.stringify(b.noCover)}; only true is written`);
       if (b.coverPage !== undefined) {
         if (b.coverLayout !== "custom") fail(`studio portfolio book ${name} has a coverPage but its cover layout is ${JSON.stringify(b.coverLayout)}; the app writes one only for a cover from scratch`);
         if (!b.coverPage || typeof b.coverPage !== "object" || Array.isArray(b.coverPage)) fail(`studio portfolio book ${name} has a coverPage that is not an object`);

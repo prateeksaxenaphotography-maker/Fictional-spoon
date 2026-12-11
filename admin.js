@@ -1584,6 +1584,8 @@ function cleanStudioPortfolios(o) {
       ...(STUDIO_BOOK_LIMITS.runHeads.includes(v.runHead) ? { runHead: v.runHead } : {}),
       ...(v.baseline === true ? { baseline: true } : {}),
       ...(STUDIO_BOOK_LIMITS.plateColours.includes(v.photoNumColour) || /^#[0-9a-f]{6}$/i.test(String(v.photoNumColour || "")) ? { photoNumColour: String(v.photoNumColour).toLowerCase() } : {}),
+      // The cover taken off (v644): written only then, and the cover's design is kept below to put back.
+      ...(v.noCover === true ? { noCover: true } : {}),
       // The cover's layout, and the cover itself when it is arranged from scratch.
       ...(STUDIO_BOOK_LIMITS.coverLayouts.includes(v.coverLayout) ? { coverLayout: v.coverLayout } : {}),
       ...(v.coverLayout === "custom" ? { coverPage: (() => {
