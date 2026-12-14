@@ -794,6 +794,8 @@ function getHomeStudioRate(forTestShoot) {
   const readRate = (localKey, publishedKey) => {
     try {
       const saved = studioLocal(localKey);
+      // "same": the studio gave up the separate figure here — skip the older published one and follow the paid rate.
+      if (saved === "same") return null;
       if (saved !== null && saved !== "") {
         const n = parseInt(saved, 10);
         // 0 is a real value — it switches the charge off — so only a genuinely
@@ -2994,6 +2996,8 @@ window.resolveContractArchive = function(version) {
     const colon = text.indexOf(":", at + quotedKey.length);
     if (colon === -1) return undefined;
     const rest = text.slice(colon + 1);
+    // A published null is an answer too ("no separate figure"): without this a newer one from another device was lost.
+    if (/^\s*null\b/.test(rest)) return null;
     const m = rest.match(/^\s*(\{|\[|-?\d)/);
     if (!m) return undefined;
     if (m[1] === "{" || m[1] === "[") {
@@ -7231,12 +7235,19 @@ window.resolveContractArchive = function(version) {
       return val === prefilledType ? "selected" : "";
     };
 
-    return `
+    /* The page is built in pieces and put together at the end of this function, in
+       the order a client meets them (Dec 2026, the owner: "About you should be
+       first then packages then where and when"), with the quote, the send button
+       and all the terms in a column of their own. */
+    const pageTop = `
       <section class="page-head admin-page-head book-page-head">
-        <div class="container">
-          <p class="eyebrow reveal">Book a session</p>
-          <h1 class="admin-h1 reveal">Tell me about the shoot.</h1>
-          <p class="page-sub admin-sub reveal">Whether it is a campaign, an editorial or a selective test shoot: who you are, what the shoot is, and the brief. Your quote updates as you go, and nothing is sent until you submit.</p>
+        <div class="container bk-head">
+          <div>
+            <p class="eyebrow reveal">Book a session</p>
+            <h1 class="admin-h1 reveal">Tell me about the shoot.</h1>
+            <p class="page-sub admin-sub" hidden></p>
+          </div>
+          <button type="button" class="btn btn-ghost talk-first-btn" id="talkSubmitBtn">Prefer to talk first?</button>
         </div>
       </section>
       <section class="section container">
@@ -7269,7 +7280,7 @@ window.resolveContractArchive = function(version) {
               <pre id="inquiryTextPreview" style="width: 100%; box-sizing: border-box; background: var(--bone); padding: 14px; border-radius: 6px; font-size: var(--font-xs); font-family: monospace; white-space: pre-wrap; text-align: left; max-height: 200px; overflow-y: auto; border: 1px solid var(--line); color: var(--ink); margin: 0;"></pre>
             </div>
           </div>
-          <form class="shoot-form${picModels ? " has-picture" : ""}" id="bookingForm" novalidate>
+          <form class="shoot-form bk-form${picModels ? " has-picture" : ""}" id="bookingForm" novalidate>
             <!-- Two doors, asked before anything is typed. Portfolio / small-brand shoots take the priced path; a campaign
                  or production sends a brief only — no packages, no quote, no contract at this step — and the studio
                  quotes after a call. -->
@@ -7277,11 +7288,10 @@ window.resolveContractArchive = function(version) {
               <label class="scale-card is-on"><input type="radio" id="b_scale_standard" name="shoot_scale" value="standard" checked /><strong>Portfolio or small projects</strong><small>Set packages, an instant quote and standard terms. For portfolios, comp cards and single shoots.</small></label>
               <label class="scale-card"><input type="radio" id="b_scale_production" name="shoot_scale" value="production" /><strong>Campaign or production</strong><small>Advertising, several days or locations, or a crew. No prices here: send the brief, we set up a call and quote on it.</small></label>
             </div>
-            ${figure("standard", picModels, "Your shoot<br />starts here.")}
-            ${figure("production", picCampaigns, "Your campaign<br />starts here.")}
             <div class="book-main">
-            <fieldset id="bookContactFs">
-              <legend>Contact</legend>
+            <fieldset id="bookContactFs" class="bk-step">
+              <legend class="bk-legend">About you</legend>
+              <div class="bk-step-head" aria-hidden="true"><h2>About you</h2></div>
                <label class="field" id="b_company_field" hidden><span>Brand or magazine *</span><input id="b_company" type="text" maxlength="120" autocomplete="organization" placeholder="Company name" /></label>
                <div class="field-row">
                  <label class="field"><span id="b_name_label">Your Name / Brand *</span><input id="b_name" type="text" required autocomplete="name" placeholder="e.g. John Doe / Brand Name" /></label>
@@ -7377,17 +7387,8 @@ window.resolveContractArchive = function(version) {
                </div>
              </fieldset>
  
-             <div class="talk-first-row"><button type="button" class="btn btn-ghost talk-first-btn" id="talkSubmitBtn">Talk first</button></div>
-             <fieldset id="bookShootFs">
-               <legend>The shoot</legend>
-                <!-- Dedicated Still Photography Specialization & Video Coverage Policy Notice -->
-                <div style="background: rgba(var(--accent-rgb), 0.04); border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 8px; padding: 12px 16px; margin-bottom: 16px;">
-                  <div style="font-family: var(--mono-font); font-size: var(--font-xs); font-weight: 700; color: var(--accent-text); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px; display: flex; align-items: center; gap: 6px;">Still photography only</div>
-                  <div style="font-size: var(--font-xs); color: var(--ink-soft); line-height: 1.5;">
-                    Studio packages &amp; rates are <strong>strictly dedicated to Still Photography creation</strong> (Commercial, Fashion, Editorial &amp; Portfolio). Video / Reels coverage is not included in standard packages. Clients may bring their own videographer or request studio assistance to source a freelance videographer for the session.
-                  </div>
-                </div>
-
+`;
+    const codeBlock = `
 <div style="margin-bottom: 14px; text-align: left;">
                   <a id="toggleInviteCodeLink" href="javascript:void(0)" style="font-size: var(--font-xs); color: var(--accent-text); font-weight: 700; text-decoration: underline; font-family: var(--mono-font); cursor: pointer; display: inline-flex; align-items: center; gap: 4px;">Have a photographer invite code? (test shoot)</a>
                 </div>
@@ -7412,15 +7413,17 @@ window.resolveContractArchive = function(version) {
                      writes the right one and shows the outcome. -->
                 <div class="code-box" id="codeBox">
                   <div class="code-box-head">
-                    <span class="code-box-title">Have a code?</span>
-                    <span class="code-box-sub">An invite code from the photographer unlocks a test shoot. A promo code discounts a package or the studio rental. Discounts are confirmed by the studio before anything is invoiced.</span>
+                    <span class="code-box-title">Have an invite or promo code?</span>
+                    <span class="code-box-sub">An invite code opens a test shoot. A promo code lowers the package or studio price, and is confirmed by the studio before anything is invoiced.</span>
                   </div>
                   <div class="code-box-row">
-                    <input id="b_any_code" type="text" aria-label="Invite or promo code" placeholder="Enter invite or promo code" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+                    <input id="b_any_code" type="text" aria-label="Invite or promo code" placeholder="Type your code" autocomplete="off" autocapitalize="characters" spellcheck="false" />
                     <button type="button" class="btn btn-dark" id="btnApplyAnyCode">Apply</button>
                   </div>
                   <div class="code-box-chips" id="codeChips" aria-live="polite" hidden></div>
                 </div>
+`;
+    const typeRowStart = `
                <div class="field-row">
                  <label class="field" id="b_type_field_wrap"><span>Desired Project Type *</span>
                    <select id="b_type">
@@ -7439,19 +7442,15 @@ window.resolveContractArchive = function(version) {
                     </div>
                   </label>
 
+`;
+    const lockedCard = `
                   <!-- Option B: Locked TFP Card displayed when Photographer Invite Code is verified -->
                   <div id="lockedTfpCard" style="display: none; background: rgba(5,150,105,0.06); border: 1.5px solid #059669; border-radius: 8px; padding: 14px 16px; margin-bottom: 6px; box-shadow: var(--shadow-sm); width: 100%; box-sizing: border-box;">
-                    <div style="font-family: var(--mono-font); font-size: var(--font-xs); font-weight: 700; color: #059669; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px;">
-                      <span>PROJECT TYPE: SELECTIVE COLLABORATION (TFP / TEST SHOOT)</span>
-                      <span style="background: #059669; color: #ffffff; padding: 2.5px 8px; border-radius: 4px; font-size: var(--font-xs); font-weight: 700;">LOCKED BY INVITE CODE</span>
-                    </div>
-                    <div style="font-size: var(--font-xs); color: var(--ink); line-height: 1.5; font-weight: 600; margin-top: 4px;">
-                      Session is locked to a <strong>Selective Collaboration / TFP Test Shoot</strong> via your verified Photographer Direct Invite Code.
-                    </div>
-                    <div style="background: rgba(5,150,105,0.1); border: 1px solid rgba(5,150,105,0.3); border-radius: 6px; padding: 8px 12px; margin-top: 8px; font-family: var(--mono-font); font-size: var(--font-xs); color: #047857; font-weight: 700;">
-                      <strong>Test shoot deliverables:</strong> <span data-deliverables-line>${esc(getAdminTfpPackage().specs)}</span> · Mandatory credit @nerdyphotographer.in.
-                    </div>
+                    <div class="bk-lock-head"><strong>Test shoot / collaboration</strong><span>Locked by your code</span></div>
+                    <p class="bk-lock-line"><strong>No shoot fee.</strong> You get: <span data-deliverables-line>${esc(getAdminTfpPackage().specs)}</span>.<br />Instagram credit to @nerdyphotographer.in is required.</p>
                   </div>
+`;
+    const typeRowEnd = `
                  <label class="field" id="b_date_field">
                     <span><span id="b_date_label_text">Preferred Date / Timeline *</span> <span id="b_date_availability_badge" style="display: none; font-family: var(--mono-font); font-size: var(--font-xs); font-weight: 700; padding: 2.5px 7px; border-radius: 4px; margin-left: 8px; vertical-align: middle; text-transform: uppercase; letter-spacing: 0.05em;"></span></span>
                     <div class="date-picker-wrap">
@@ -7467,6 +7466,8 @@ window.resolveContractArchive = function(version) {
                   </label>
                   <div id="b_date_later" hidden role="status" style="margin-top: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); font-size: var(--font-xs); line-height: 1.55; color: var(--ink-soft);"><strong style="color: var(--ink);">The date is to be agreed by email.</strong> Everything else is booked as usual: the costs and the terms are below for you to read and sign, and the studio will reply to fix a date with you. Put any dates you would like in the box above, or leave it empty for whenever the studio is free. <button type="button" id="b_date_later_undo" class="link-arrow" style="padding: 0; font-size: var(--font-xs);">Choose a date instead</button></div>
                </div>
+`;
+    const productionBlock = `
                 <div class="production-brief" id="productionBrief" hidden>
                   <label class="field"><span>What are we shooting, and for whom?</span><input id="p_subject" type="text" placeholder="e.g. Autumn campaign for a footwear brand" /></label>
                   <div class="field-row">
@@ -7512,6 +7513,8 @@ window.resolveContractArchive = function(version) {
                   </div>
                   <p class="production-note">I reply within 24 hours to set up a call, then send a proposal and agreement after it.</p>
                 </div>
+`;
+    const venueBlock = `
                 <div class="field-row">
                   <label class="field venue-native" style="grid-column: 1 / -1;"><span>Where are we shooting? *</span>
                     <!-- A choice of venue rather than a yes/no: the home studio
@@ -7538,7 +7541,7 @@ window.resolveContractArchive = function(version) {
                        is untouched. Kept inside this .field-row so the invite
                        code's venue lock hides both together. -->
                   <div class="venue-cards" id="venueCards" style="grid-column: 1 / -1;" role="radiogroup" aria-label="Where are we shooting?">
-                    <label class="venue-card"><input type="radio" name="venue_pick" value="Home Studio - Noida (Provided by Studio)" /><span class="vc-main"><strong>${esc(studioLabel())}</strong><small>Intimate setup · portraits, comp cards, solo talent</small></span><span class="vc-tag">Rental itemised in your quote</span></label>
+                    <label class="venue-card"><input type="radio" name="venue_pick" value="Home Studio - Noida (Provided by Studio)" /><span class="vc-main"><strong>${esc(studioLabel())}</strong><small>Intimate setup · portraits, comp cards, solo talent</small></span><span class="vc-tag" id="venueHomeTag">Rental itemised in your quote</span></label>
                     <label class="venue-card"><input type="radio" name="venue_pick" value="Dedicated Commercial Studio Rental (Billed at Actuals)" /><span class="vc-main"><strong>Commercial studio</strong><small>Rented space, booked by you or by us</small></span><span class="vc-tag">Rental quoted separately</span></label>
                     <label class="venue-card"><input type="radio" name="venue_pick" value="Outdoor / On-Location (No Studio Required)" checked /><span class="vc-main"><strong>Outdoor / on location</strong><small>Your venue, or the outdoors</small></span><span class="vc-tag">No studio needed</span></label>
                   </div>
@@ -7567,6 +7570,8 @@ window.resolveContractArchive = function(version) {
                     <p id="arrangerTermsNote" class="arranger-terms-note" hidden></p>
                   </label>
                 </div>
+`;
+    const timeBlock = `
                 <div class="field-row">
                   <label class="field"><span>Preferred Session Duration (Optional)</span>
                     <select id="b_duration">
@@ -7598,13 +7603,18 @@ window.resolveContractArchive = function(version) {
                   </div>
                 </div>
 
+`;
+    // Each line of the drop-down carries its own studio price (Dec 2026).
+    const studioPriceWords = (p) => { const f = window.getHomeStudioRateFor(p, false); return f > 0 ? `studio +₹${f.toLocaleString("en-IN")}` : "studio included"; };
+    const packageBlock = `
                <div class="field-row">
-                 <label class="field" id="b_budget_field" style="grid-column: 1 / -1;"><span>Package · set tiers *</span><span class="field-hint">Anything larger than these — multi-day, multi-location, or a campaign with a crew — is quoted on the brief: choose "Campaign or production" at the top of the form.</span>
+                 <label class="field" id="b_budget_field" style="grid-column: 1 / -1;"><span>Package *</span><span class="field-hint">Bigger than these, or with a crew? Choose “Campaign or production” at the top.</span>
                    <select id="b_budget">
-                     ${getAdminPackages().map((p, i) => `<option value="₹${esc(p.price.toLocaleString('en-IN'))} (${esc(p.name)})"${i===0?' selected':''}>₹${esc(p.price.toLocaleString('en-IN'))} · ${esc(p.name)} (${esc(p.specs)})</option>`).join("")}
+                     ${getAdminPackages().map((p, i) => `<option value="₹${esc(p.price.toLocaleString('en-IN'))} (${esc(p.name)})"${i===0?' selected':''}>₹${esc(p.price.toLocaleString('en-IN'))} · ${esc(p.name)} · ${studioPriceWords(p)}</option>`).join("")}
                    </select>
                  </label>
                </div>
+               <div class="bk-picked" id="bkPicked" aria-live="polite" hidden></div>
                <div id="collabFallbackWrap" style="display: none; background: var(--bone); border: 1px dashed var(--line); border-radius: 8px; padding: 14px; margin-bottom: 16px; text-align: left; grid-column: 1 / -1;"></div>
 
                <div class="field-row" style="margin-top: 10px;">
@@ -7621,6 +7631,8 @@ window.resolveContractArchive = function(version) {
                </div>
                <div id="discountSavingsBadge" style="display: none; margin-top: 6px; font-family: var(--mono-font); font-size: var(--font-xs); color: #059669; font-weight: 700;"></div>
 
+`;
+    const quoteBlock = `
                <!-- Starts HIDDEN and is shown only once updateFields has
                     confirmed a price actually applies (it runs unconditionally
                     when the form is wired, so a paying client still sees it).
@@ -7688,6 +7700,7 @@ window.resolveContractArchive = function(version) {
                     <div style="background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px;">
                       <span id="summaryAdvanceLabel" style="color: var(--ink-soft); display: block; font-size: var(--font-xs); text-transform: uppercase;">Step 1 · 50% Advance Retainer (Before Shoot Day)</span>
                       <strong id="summaryAdvanceAmount" style="color: var(--accent-text); font-size: var(--font-sm); font-family: var(--mono-font);">₹${Math.round(getAdminPackages()[0].price / 2).toLocaleString('en-IN')} INR</strong>
+                      <small class="bk-move">Moves to a new date if you reschedule at least 24 hours ahead.</small>
                     </div>
                     <div style="background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px;">
                       <span id="summaryStep2Label" style="color: var(--ink-soft); display: block; font-size: var(--font-xs); text-transform: uppercase;">Step 2 · 50% Wrap Balance (Prior to Deliverables)</span>
@@ -7716,13 +7729,12 @@ window.resolveContractArchive = function(version) {
                   </div>
                 </div>
 
+`;
+    const policiesBlock = `
                <div class="book-policies" style="background: var(--bone); border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 10px; padding: 16px 18px; margin-bottom: 20px;">
-                 <button type="button" id="bookPoliciesToggle" aria-expanded="false" aria-controls="bookPoliciesDetail" style="all: unset; box-sizing: border-box; cursor: pointer; display: flex; justify-content: space-between; align-items: center; width: 100%; gap: 10px;">
-                   <span style="font-family: var(--mono-font); font-size: var(--font-xs); font-weight: 700; color: var(--accent-text); text-transform: uppercase; letter-spacing: 0.08em;">Studio policies &amp; terms</span>
-                   <span id="bookPoliciesToggleIcon" style="font-family: var(--mono-font); font-size: var(--font-xs); font-weight: 700; color: var(--accent-text); white-space: nowrap;">+ Read full policies</span>
-                 </button>
+                 <div class="bk-terms-h" id="bookPoliciesToggle">Studio policies &amp; terms</div>
                  <div style="font-size: var(--font-xs); color: var(--ink-soft); margin-top: 6px; line-height: 1.4;">Still photography only · studio rental quoted separately · travel beyond 20 km (10 km for test shoots) at actuals · full gallery buyout available</div>
-                 <div id="bookPoliciesDetail" style="display: none; margin-top: 12px;">
+                 <div id="bookPoliciesDetail" style="margin-top: 12px;">
                  <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px;">
                    <li style="display: flex; gap: 10px; align-items: flex-start; font-size: var(--font-xs); line-height: 1.55; color: var(--ink-soft);">
                       <span aria-hidden="true" style="flex: 0 0 20px; font-size: var(--font-sm); line-height: 1.4;">📷</span>
@@ -7749,10 +7761,11 @@ window.resolveContractArchive = function(version) {
                  </div>
                </div>
 
-             </fieldset>
-
-             <fieldset id="bookBriefFs">
-               <legend>Brief</legend>
+`;
+    const briefFieldset = `
+             <fieldset id="bookBriefFs" class="bk-step">
+               <legend class="bk-legend">The brief</legend>
+               <div class="bk-step-head" aria-hidden="true"><h2>The brief</h2><small>optional</small></div>
                 <div class="field" style="display: flex; flex-direction: column; gap: 4px;">
                   <span>Moodboard, references or brief — as links</span>
                   <span class="field-hint">Put files in a shared Google Drive or Dropbox folder, or a Pinterest board, and paste the link. Files can’t be sent through this form.</span>
@@ -7768,6 +7781,8 @@ window.resolveContractArchive = function(version) {
                 <label class="field"><span>Project Concept &amp; Detailed Brief</span><textarea id="b_concept" rows="4" maxlength="3000" placeholder="Describe the mood, location style, styling ideas, and deliverables you have in mind..."></textarea></label>
               </fieldset>
 
+`;
+    const paymentBlock = `
               <!-- Payment Terms & Milestone Flowchart -->
               <fieldset id="paymentTermsFieldset" style="border: 1px solid var(--line); border-radius: 12px; padding: 24px; background: var(--paper); margin-top: 24px;">
                 <legend style="font-family: 'Archivo', sans-serif; font-size: var(--font-sm); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--accent-text); padding: 0 10px;">Payment terms &amp; milestones</legend>
@@ -7839,6 +7854,8 @@ window.resolveContractArchive = function(version) {
                 </div>
               </fieldset>
  
+`;
+    const termsModalBlock = `
              <!-- TFP Liability Release Terms Modal -->
              <div id="termsModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="termsModalTitle" style="display: none; position: fixed; inset: 0; z-index: 10000; background: rgba(0,0,0,0.6); backdrop-filter: blur(8px); align-items: center; justify-content: center; padding: 20px;">
                <div class="modal-content" style="background: var(--paper); border: 1px solid var(--line); border-radius: 12px; max-width: 680px; width: 100%; max-height: 85vh; display: flex; flex-direction: column; box-shadow: 0 20px 40px rgba(0,0,0,0.15); overflow: hidden; animation: modalFadeIn 0.3s ease;">
@@ -7900,6 +7917,8 @@ window.resolveContractArchive = function(version) {
                  </div>
                </div>
 
+`;
+    const gearBlock = `
             <div id="gearProtectionCallout" style="background: rgba(178,34,34,0.05); border: 1px solid rgba(178,34,34,0.3); border-radius: 10px; padding: 18px; margin-bottom: 20px; text-align: left;">
              <div style="display: flex; align-items: center; gap: 8px; font-family: 'Archivo', sans-serif; font-size: var(--font-sm); font-weight: 700; color: var(--danger-text); margin-bottom: 10px;">
                Camera &amp; memory cards (contract clause 5)
@@ -7918,12 +7937,9 @@ window.resolveContractArchive = function(version) {
                   the TFP / Commercial branch there) — so the toggle and its
                   state live on this outer wrapper instead, which JS never
                   touches, rather than inside the div JS overwrites. -->
-             <button type="button" id="bookingPolicyToggle" aria-expanded="false" aria-controls="bookingPolicyNoticeWrap" style="all: unset; box-sizing: border-box; cursor: pointer; display: flex; justify-content: space-between; align-items: center; width: 100%; gap: 10px;">
-               <span style="font-family: var(--mono-font); font-size: var(--font-xs); font-weight: 700; color: var(--accent-text); text-transform: uppercase; letter-spacing: 0.05em;">Booking &amp; production terms</span>
-               <span id="bookingPolicyToggleIcon" style="font-family: var(--mono-font); font-size: var(--font-xs); font-weight: 700; color: var(--accent-text); white-space: nowrap;">+ Read full terms</span>
-             </button>
+             <div class="bk-terms-h" id="bookingPolicyToggle">Booking &amp; production terms</div>
              <div style="font-size: var(--font-xs); color: var(--ink-soft); margin-top: 6px; line-height: 1.4;">Retainer &amp; cancellation terms, usage licensing, and call-time policy for this booking.</div>
-             <div id="bookingPolicyNoticeWrap" style="display: none; margin-top: 10px;">
+             <div id="bookingPolicyNoticeWrap" style="margin-top: 10px;">
                <div id="bookingPolicyNotice" style="font-size: var(--font-xs); line-height: 1.5; color: var(--ink-soft);">
                   <span style="font-family: var(--mono-font); font-size: var(--font-xs); font-weight: 700; color: var(--accent-text); text-transform: uppercase; letter-spacing: 0.05em; display: block; margin-bottom: 6px;">Booking &amp; Collaboration Policy</span>
                   Submission of a booking inquiry or TFP collaboration request does not constitute a confirmed session or a commitment to shoot. All inquiries are subject to schedule availability, creative brief alignment, and final studio review. <strong>Note: If a dedicated studio space is booked for the shoot, applicable studio rental charges will apply.</strong> Collaboration requests (TFP/Test Shoots) are selective and accepted at the sole discretion of the studio. Inquiries that are not explicitly approved by the studio will be considered inactive.
@@ -7931,9 +7947,11 @@ window.resolveContractArchive = function(version) {
              </div>
            </div>
 
+`;
+    const sendBlock = `
             <label class="check-line" id="p_paperwork_line" hidden><input type="checkbox" id="p_paperwork" /><span>We issue our own purchase order or contract</span></label>
-            <button type="submit" class="btn btn-dark btn-block" id="bookSubmitBtn">Submit Booking Request</button>
-            </div>
+            <button type="submit" class="btn btn-dark btn-block" id="bookSubmitBtn">Submit Booking Request</button>`;
+    const stickyBlock = `
             <!-- Pinned total + submit while the form is on screen; mirrors
                  #summaryFinalAmount / #bookSubmitBtn and just clicks the real
                  button, so validation and the terms flow stay untouched.
@@ -7946,7 +7964,39 @@ window.resolveContractArchive = function(version) {
                 <button type="button" class="btn btn-dark sticky-publish" id="bookStickySubmit">Submit booking request</button>
               </div>
             </div>
-            <p style="font-size: var(--font-xs); color: var(--ink-soft); margin-top: 15px; text-align: center; line-height: 1.4;">For a package or test shoot you'll see the terms and agree to them before anything is sent. How your details are handled: <a href="/privacy/" data-link style="text-decoration: underline; color: var(--accent-text);">privacy</a>. For test shoots, read our online <a href="#tfp-terms" id="tfpTermsTrigger" style="text-decoration: underline; color: var(--accent-text); font-weight: 600;">Studio Production &amp; Liability Release</a>.</p>
+`;
+    const privacyBlock = `
+            <p style="font-size: var(--font-xs); color: var(--ink-soft); margin-top: 15px; text-align: center; line-height: 1.4;">For a package or test shoot you'll see the terms and agree to them before anything is sent. How your details are handled: <a href="/privacy/" data-link style="text-decoration: underline; color: var(--accent-text);">privacy</a>. For test shoots, read our online <a href="#tfp-terms" id="tfpTermsTrigger" style="text-decoration: underline; color: var(--accent-text); font-weight: 600;">Studio Production &amp; Liability Release</a>.</p>`;
+
+    return `${pageTop}
+             <fieldset id="bookPackageFs" class="bk-step">
+               <legend class="bk-legend" id="bkPackageLegend">Choose a package</legend>
+               <div class="bk-step-head" aria-hidden="true"><h2 id="bkPackageTitle">Choose a package</h2></div>
+               ${codeBlock}${lockedCard}${packageBlock}
+               <p class="bk-still" id="stillOnlyNote">Still photography only · RAW files are not included.</p>
+             </fieldset>
+             <fieldset id="bookShootFs" class="bk-step">
+               <legend class="bk-legend" id="bkWhereLegend">Where and when</legend>
+               <div class="bk-step-head" aria-hidden="true"><h2 id="bkWhereTitle">Where and when</h2></div>
+               ${productionBlock}${venueBlock}${typeRowStart}${typeRowEnd}${timeBlock}
+             </fieldset>
+             ${briefFieldset}
+             ${termsModalBlock}
+            </div>
+            <div class="book-aside">
+              ${figure("standard", picModels, "Your shoot<br />starts here.")}
+              ${figure("production", picCampaigns, "Your campaign<br />starts here.")}
+              <div class="bk-send">
+                ${quoteBlock}
+                ${sendBlock}
+                ${privacyBlock}
+              </div>
+              <details class="bk-terms" id="bkTerms">
+                <summary><span>Terms, in one place</span><small>Studio policies · payment steps · cameras and memory cards · cancellation · licensing</small></summary>
+                ${policiesBlock}${paymentBlock}${gearBlock}
+              </details>
+            </div>
+            ${stickyBlock}
           </form>
         </div>
       </section>
@@ -9401,11 +9451,9 @@ window.resolveContractArchive = function(version) {
     stampSetting("wps_portfolio_pdf");
     showSwitch(enabled);
     updateAdminBtn();
-    say("Publishing to the live site…", "busy");
-    const ok = await window.publishStudioDataToLiveSite();
-    const at = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    // Kept here as it is changed; the Publish now bar puts it on the site, like every other setting (Dec 2026).
     const salesLine = !enabled ? "Off: clients take watermarked PNGs and email you to buy the PDF." : price === 0 ? "On: free for everyone." : `On: clients pay ₹${price}.`;
-    say(ok ? `Live on the site (${at}). ${salesLine}` : `Saved on this device only (${salesLine.split(":")[0]}). Publishing failed, so try again.`, ok ? "ok" : "warn");
+    say(`Saved on this computer. Press Publish now to show it on the site. ${salesLine}`, "ok");
   };
 
   // Keyed by shoot id rather than one global value — a single global meant

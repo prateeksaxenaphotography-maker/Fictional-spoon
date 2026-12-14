@@ -2069,7 +2069,7 @@
       const radios = Array.from(cards.querySelectorAll('input[name="shoot_scale"]'));
       const isProd = () => radios.some(r => r.checked && r.value === "production");
       window.isProductionBrief = isProd;
-      const notice = Array.from(form.querySelectorAll("div")).find(d => /Still Photography creation/.test(d.textContent) && d.querySelectorAll("div").length <= 2);
+      const notice = $("#stillOnlyNote");
       /* A brand's brief is laid out differently (a picture beside one card), is headed for what it is, and starts from a
          brand's answers rather than a model's. A default is only moved while it is still the untouched default, and put
          back only if it still reads what was put there, so nobody's own choice is overwritten. */
@@ -2097,10 +2097,11 @@
         form.closest(".book-wrap")?.classList.toggle("is-production", on);
         if (h1 && sub) {
           if (on) {
-            plainHead = { h1: h1.innerHTML, sub: sub.innerHTML };
+            plainHead = { h1: h1.innerHTML };
             h1.textContent = "Commission a shoot.";
             sub.textContent = "For brands, designers and magazines. Tell me what you are making and where the pictures will run.";
-          } else if (plainHead) { h1.innerHTML = plainHead.h1; sub.innerHTML = plainHead.sub; }
+            sub.hidden = false;
+          } else if (plainHead) { h1.innerHTML = plainHead.h1; sub.hidden = true; }
         }
         ["#b_company_field", "#p_paperwork_line"].forEach((sel) => { const el = $(sel); if (el) el.hidden = !on; });
         const nameLabel = $("#b_name_label"), nameEl = $("#b_name");
@@ -2127,6 +2128,10 @@
         form.closest(".book-wrap")?.classList.toggle("has-picture", pictured);
         radios.forEach(r => r.closest(".scale-card").classList.toggle("is-on", r.checked));
         if (brief) brief.hidden = !on;
+        ["#bkWhereTitle", "#bkWhereLegend"].forEach((sel) => { const el = $(sel); if (el) el.textContent = on ? "The shoot" : "Where and when"; });
+        // A brief keeps only the camera and memory card term in the fold, so its label says that.
+        const termsNote = $("#bkTerms summary small");
+        if (termsNote) termsNote.textContent = on ? "Cameras and memory cards" : "Studio policies · payment steps · cameras and memory cards · cancellation · licensing";
         if (notice) notice.hidden = on;
         const btn = $("#bookSubmitBtn");
         if (btn && !btn.classList.contains("is-loading")) {
@@ -2240,6 +2245,42 @@
       ["change", "input", "click"].forEach(ev => $("#bookingForm")?.addEventListener(ev, () => setTimeout(sync, 0)));
       setTimeout(sync, 100);
     })();
+    /* Step 2 and the home studio card say what the choice costs (Dec 2026): the picked package with its own studio
+       price, the step's name on a test shoot, and the price written on the home studio card. The quote stays the
+       authority — where a code changes the rental the card only says it is itemised there. Read after updateFields. */
+    (() => {
+      const picked = $("#bkPicked"), tag = $("#venueHomeTag");
+      const plainTag = tag ? tag.textContent : "";
+      const rupees = (n) => `₹${Number(n).toLocaleString("en-IN")}`;
+      const sync = () => {
+        const invited = !!bookingCalc?.isValidInvite;
+        const isCollab = invited || ($("#b_type")?.value || "") === "Selective Collaboration (TFP)";
+        const brandBrief = !!(window.isProductionBrief && window.isProductionBrief());
+        const known = pricesArePublished();
+        const title = invited ? "Your test shoot" : "Choose a package";
+        ["#bkPackageTitle", "#bkPackageLegend"].forEach((sel) => { const el = $(sel); if (el && el.textContent !== title) el.textContent = title; });
+        const v = $("#b_budget")?.value || "";
+        const pkg = (typeof getAdminPackages === "function" ? getAdminPackages() : []).find(p => v.includes(p.name)) || null;
+        const fee = studioRateNow(isCollab);
+        if (picked) {
+          const show = !!pkg && known && !isCollab && !brandBrief;
+          picked.hidden = !show;
+          if (show) {
+            const html = `<strong>${esc(pkg.name)}</strong><span>${esc(deliverablesNow(false).line || "")}</span>${pkg.delivery ? `<span>Delivered in ${esc(pkg.delivery)}</span>` : ""}<span>${fee > 0 ? `Home studio <b>+${rupees(fee)}</b>` : "Home studio included"}</span>`;
+            if (picked.dataset.html !== html) { picked.innerHTML = html; picked.dataset.html = html; }
+          }
+        }
+        if (tag) {
+          const codeChangesIt = [bookingCalc?.matchedInvite, bookingCalc?.matchedDiscount].some((c) => c && applyPromoHomeStudioDiscount(c, fee).amount !== 0);
+          const words = !known || brandBrief || codeChangesIt ? plainTag
+            : fee > 0 ? `+${rupees(fee)} ${isCollab ? "for test shoots" : "with this package"}`
+            : isCollab ? "Included for test shoots" : "Included with this package";
+          if (tag.textContent !== words) tag.textContent = words;
+        }
+      };
+      ["change", "input", "click"].forEach(ev => $("#bookingForm")?.addEventListener(ev, () => setTimeout(sync, 0)));
+      setTimeout(sync, 100);
+    })();
     // Picking who arranges the studio has to re-run updateFields too, or the
     // live contract clause the client reads keeps showing the pre-pick text
     // until some other field happens to change.
@@ -2273,26 +2314,6 @@
         }
       }
     });
-
-    // Collapses the two long policy blocks behind a one-line summary — the
-    // full form used to always show ~40 lines of dense legal text twice over,
-    // which made the page feel far longer than the handful of fields a
-    // client actually has to fill in. Same toggle pattern as the invite code
-    // link above; both start collapsed.
-    const makePolicyToggle = (toggleId, detailId, iconId, openLabel, closedLabel) => {
-      const toggleBtn = $(toggleId);
-      const detail = $(detailId);
-      const icon = $(iconId);
-      if (!toggleBtn || !detail) return;
-      toggleBtn.addEventListener("click", () => {
-        const isOpen = detail.style.display !== "none";
-        detail.style.display = isOpen ? "none" : "block";
-        toggleBtn.setAttribute("aria-expanded", String(!isOpen));
-        if (icon) icon.textContent = isOpen ? openLabel : closedLabel;
-      });
-    };
-    makePolicyToggle("#bookPoliciesToggle", "#bookPoliciesDetail", "#bookPoliciesToggleIcon", "+ Read full policies", "− Hide policies");
-    makePolicyToggle("#bookingPolicyToggle", "#bookingPolicyNoticeWrap", "#bookingPolicyToggleIcon", "+ Read full terms", "− Hide terms");
 
     // Pinned total + submit. The quote and the Submit button used to sit
     // ~2,000px apart with nothing on screen in between; this fixed bar
@@ -2355,7 +2376,8 @@
 
         if (pkgParam && $("#b_budget")) {
           const sel = $("#b_budget");
-          const targetOpt = Array.from(sel.options).find(o => o.value.includes(pkgParam) || o.text.includes(pkgParam));
+          const plain = (v) => String(v).replace(/,/g, ""), want = plain(pkgParam).trim();
+          const targetOpt = Array.from(sel.options).find(o => plain(o.value).startsWith(`₹${want} `)) || Array.from(sel.options).find(o => plain(o.value).includes(want));
           if (targetOpt) sel.value = targetOpt.value;
         }
 
@@ -2532,7 +2554,9 @@
       } else {
         clearError("b_duration");
       }
-      return firstBad;
+      // The page jumps to the problem nearest the top, whatever order the checks above ran in.
+      const topmost = firstBad && form.querySelector(".field-error[id$='_error']");
+      return topmost ? topmost.id.slice(0, -"_error".length) : firstBad;
     }
 
     // No-server delivery: the signed contract goes to the studio inbox (with

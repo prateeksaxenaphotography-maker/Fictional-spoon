@@ -36,36 +36,6 @@ window.studioPreviewHtml = function (st) {
    paint, which is the whole point of the split.
    ============================================================ */
 
-/* ---- markUnsavedChanges ---- */
-
-// Flips the pricing/codes status badge to its amber "unsaved" state. Every
-// draft mutation (packages, promo or invite codes) calls this; the badge
-// returns to green when saveAdminCustomPackages commits the drafts. This was
-// previously called but never defined anywhere — the ReferenceError aborted
-// the delete handlers mid-flight, so the grid never repainted and deletes
-// looked like silent no-ops.
-//
-// The badge used to exist once, inside the Package rates panel's folded body,
-// and named a button ("Save All Changes & Push Live") that is not on the page.
-// Someone editing a promo code was told to "click Save" with no Save and no
-// badge in sight. Every settings panel that publishes through
-// saveAdminCustomPackages now carries its own copy (.admin-save-status) beside
-// its own Save & push live button, and this paints them all.
-function paintSaveStatus(color, bg, html) {
-  document.querySelectorAll(".admin-save-status").forEach((el) => {
-    el.style.color = color;
-    el.style.background = bg;
-    el.style.borderColor = color;
-    el.innerHTML = html;
-  });
-}
-window.paintSaveStatus = paintSaveStatus;
-
-function markUnsavedChanges() {
-  paintSaveStatus("#d97706", "rgba(217,119,6,0.15)", '⚠️ NOT LIVE YET — press "Save &amp; push live"');
-}
-window.markUnsavedChanges = markUnsavedChanges;
-
 /* "Booking page pictures": the picture beside the booking form, for models, for campaigns, or one for both. The
    choice and the photographs live in app.js (getBookPictures, bookPhotoById, bookPhotoChoices); this draws them. */
 const bpEsc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -91,7 +61,7 @@ function bookPicsHtml() {
   };
   return `<label class="check-line"><input type="checkbox" id="bookPicsSame"${set.same ? " checked" : ""} /><span>Use the same picture for both</span></label>
     <div class="bp-slots">${slots.map(slot).join("")}</div>
-    <div class="bp-foot"><button type="button" class="admin-cal-btn primary" data-act="publish">Save &amp; push live</button><span>Pick from any photo in your public albums. Kept on this computer until you publish.</span></div>`;
+    <div class="bp-foot"><span>Pick from any photo in your public albums. Saved on this computer as you choose; press Publish now to show it.</span></div>`;
 }
 function bookPicsChoices(key) {
   return window.bookPhotoChoices().map((c) => `<button type="button" data-act="pick" data-key="${key}" data-id="${bpEsc(c.id)}" title="${bpEsc(c.album)}"><img src="${bpEsc(c.src)}" loading="lazy" alt="Photo from ${bpEsc(c.album)}"></button>`).join("");
@@ -104,7 +74,6 @@ function bookPicsChoices(key) {
 const UNPUBLISHED_CODES_KEY = "wps_codes_unpublished";
 function markCodesUnpublished() {
   try { localStorage.setItem(UNPUBLISHED_CODES_KEY, "1"); } catch (e) {}
-  markUnsavedChanges();
 }
 window.markCodesUnpublished = markCodesUnpublished;
 window.codesAreUnpublished = function() {
@@ -388,7 +357,7 @@ window.toggleAdminPromoActive = function(codeName) {
   window.adminDraftPromoCodes = { ...codes };
   window.persistAdminPromoCodes();
   markCodesUnpublished();
-  if (typeof toast === "function") toast(`🎟️ '${codeName}' ${nowOn ? "switched on" : "switched off"}. Press "Save & push live" at the top of Promo codes to make it live.`);
+  if (typeof toast === "function") toast(`🎟️ '${codeName}' ${nowOn ? "switched on" : "switched off"}. Press "Publish now" to make it live.`);
   if (typeof renderAdminPackagesEditor === "function") renderAdminPackagesEditor();
 };
 
@@ -400,7 +369,7 @@ window.deleteAdminPromoCode = function(codeName) {
     window.adminDraftPromoCodes = { ...currentCodes };
     window.persistAdminPromoCodes();
     markCodesUnpublished();
-    if (typeof toast === "function") toast(`🗑️ Promo code '${codeName}' removed. Press "Save & push live" at the top of Promo codes to make it live.`);
+    if (typeof toast === "function") toast(`🗑️ Promo code '${codeName}' removed. Press "Publish now" to make it live.`);
     if (typeof renderAdminPackagesEditor === "function") renderAdminPackagesEditor();
   }
 };
@@ -682,7 +651,7 @@ window.saveNewPromoCodeFromForm = function() {
 
   window.persistAdminPromoCodes();
   markCodesUnpublished();
-  if (typeof toast === "function") toast(`🎟️ Promo code ${fpKey ? "" : `'${name}' `}${editing ? "updated" : "added"}. Press "Save & push live" at the top of Promo codes to make it live.`);
+  if (typeof toast === "function") toast(`🎟️ Promo code ${fpKey ? "" : `'${name}' `}${editing ? "updated" : "added"}. Press "Publish now" to make it live.`);
   if (typeof renderAdminPackagesEditor === "function") renderAdminPackagesEditor();
   return true;
 };
@@ -783,7 +752,7 @@ window.toggleAdminInviteActive = function(codeStr) {
   window.persistAdminInviteCodes();
   // Stored on this device either way; clients only see it once it is pushed.
   markCodesUnpublished();
-  if (typeof toast === "function") toast(`🔑 '${target}' ${nowOn ? "switched on" : "switched off"}. Press "Save & push live" at the top of Invite codes to make it live.`);
+  if (typeof toast === "function") toast(`🔑 '${target}' ${nowOn ? "switched on" : "switched off"}. Press "Publish now" to make it live.`);
   if (typeof renderAdminPackagesEditor === "function") renderAdminPackagesEditor();
 };
 
@@ -813,8 +782,8 @@ window.deleteAdminInviteCode = function(codeToDelete) {
     markCodesUnpublished();
     if (typeof toast === "function") {
       toast(persisted
-        ? `🗑️ Invite code '${targetUpper}' deleted. Press "Save & push live" at the top of Invite codes to make it live.`
-        : `⚠️ '${targetUpper}' removed but not stored on this device — click "Save & Push Live".`);
+        ? `🗑️ Invite code '${targetUpper}' deleted. Press "Publish now" to make it live.`
+        : `⚠️ '${targetUpper}' removed but not stored on this device — press "Publish now".`);
     }
     if (typeof renderAdminPackagesEditor === "function") renderAdminPackagesEditor();
   }
@@ -1036,8 +1005,8 @@ window.saveInviteCodeFromForm = function() {
   if (typeof toast === "function") {
     const shown = fpCode ? "The code" : `Invite code '${code}'`;
     toast(persisted
-      ? `🔑 ${shown} ${editing ? "updated" : "saved"}. Press "Save & push live" at the top of Invite codes to make it live.`
-      : `⚠️ ${shown} ${editing ? "updated" : "added"} but could not be stored on this device — click "Save & Push Live".`);
+      ? `🔑 ${shown} ${editing ? "updated" : "saved"}. Press "Publish now" to make it live.`
+      : `⚠️ ${shown} ${editing ? "updated" : "added"} but could not be stored on this device — press "Publish now".`);
   }
   if (typeof renderAdminPackagesEditor === "function") renderAdminPackagesEditor();
   return true;
@@ -2176,117 +2145,11 @@ window.MODEL_PDF_LIMITS = MODEL_PDF_LIMITS;
 
 
 /* ---- package-editor CRUD ---- */
-window.saveAdminCustomPackages = async function() {
-  // A code still in its form is saved before anything is published (see flushOpenCodeForms).
-  const unsaved = typeof window.flushOpenCodeForms === "function" ? window.flushOpenCodeForms() : "";
-  if (unsaved) {
-    if (typeof toast === "function") toast(`Not published: the ${unsaved} code in the open form isn't saved yet — fix what it says, then press Save & push live again.`);
-    return false;
-  }
-  // The test-shoot row shares the class for layout but is not a paid tier.
-  const rows = document.querySelectorAll(".admin-pkg-editor-row:not(.admin-pkg-editor-row--tfp)");
-  if (rows.length) {
-    const updated = [];
-    rows.forEach((row, i) => {
-      const name = row.querySelector(".pkg-edit-name")?.value || `Package ${i+1}`;
-      const price = parseInt(row.querySelector(".pkg-edit-price")?.value, 10) || 10000;
-      const specs = row.querySelector(".pkg-edit-specs")?.value || "Standard Deliverables";
-      const delivery = (row.querySelector(".pkg-edit-delivery")?.value || "").trim();
-      // The studio fee for this package (v624): written only when the box has a number, so a package with the box empty
-      // is byte for byte what it was and follows the standard rate.
-      const feeRaw = (row.querySelector(".pkg-edit-studiofee")?.value || "").trim();
-      const studioFee = feeRaw === "" ? null : window.packageStudioFee({ studioFee: feeRaw });
-      updated.push({ id: `pkg_${i+1}`, name, price, specs, ...(studioFee !== null ? { studioFee } : {}), ...(delivery ? { delivery } : {}) });
-    });
-    localStorage.setItem("wps_custom_packages", JSON.stringify(updated));
-    stampSetting("wps_custom_packages");
-  }
-  // Test-shoot row (no fee): name + deliverables line.
-  const tfpNameEl = document.getElementById("tfpPkgName");
-  const tfpSpecsEl = document.getElementById("tfpPkgSpecs");
-  if (tfpNameEl || tfpSpecsEl) {
-    const current = getAdminTfpPackage();
-    const tfp = {
-      name: (tfpNameEl?.value || "").trim() || current.name,
-      specs: (tfpSpecsEl?.value || "").trim() || current.specs,
-      delivery: (document.getElementById("tfpPkgDelivery")?.value || "").trim()
-    };
-    localStorage.setItem("wps_tfp_package", JSON.stringify(tfp));
-    stampSetting("wps_tfp_package");
-  }
-
-  // Home studio rental. Blank is "leave it as it was", not zero — clearing the
-  // box by accident must not silently make the studio free.
-  const homeRateEl = document.getElementById("homeStudioRateInput");
-  if (homeRateEl && homeRateEl.value !== "") {
-    const rate = parseInt(homeRateEl.value, 10);
-    if (!isNaN(rate) && rate >= 0) { localStorage.setItem("wps_home_studio_rate", String(rate)); stampSetting("wps_home_studio_rate"); }
-  }
-  // The test-shoot rate is genuinely optional: emptying the box means "charge
-  // collaborations the same as paid shoots", so a blank clears the override
-  // rather than being ignored the way a blank paid rate is.
-  const homeRateTfpEl = document.getElementById("homeStudioRateTfpInput");
-  if (homeRateTfpEl) {
-    if (homeRateTfpEl.value === "") {
-      localStorage.removeItem("wps_home_studio_rate_tfp");
-    } else {
-      const tfpRate = parseInt(homeRateTfpEl.value, 10);
-      if (!isNaN(tfpRate) && tfpRate >= 0) { localStorage.setItem("wps_home_studio_rate_tfp", String(tfpRate)); stampSetting("wps_home_studio_rate_tfp"); }
-    }
-  }
-
-  // Commit Draft Invite Codes. (A legacy singular "wps_custom_invite_code"
-  // key used to be written here too — as "[object Object]", since the entry
-  // is an object — but nothing anywhere reads it, so it was dropped.)
-  /* The codes are dated "changed now" only when they were changed on this
-     device. They were dated now on every press, so a Save & push live from
-     the laptop — to publish a price, say — counted the laptop's code list as
-     the newest and took off the site a code just published from the phone
-     (Sep 29 2026). Every code edit is already dated when it is made
-     (persistAdminPromoCodes / persistAdminInviteCodes). */
-  const codesChangedHere = window.codesAreUnpublished();
-  if (window.adminDraftInviteCodes && Array.isArray(window.adminDraftInviteCodes)) {
-    localStorage.setItem("wps_custom_invite_codes", JSON.stringify(window.adminDraftInviteCodes));
-    if (codesChangedHere) stampSetting("wps_custom_invite_codes");
-  }
-
-  // Commit Draft Promo Codes
-  if (window.adminDraftPromoCodes && typeof window.adminDraftPromoCodes === "object") {
-    localStorage.setItem("wps_custom_promo_codes", JSON.stringify(window.adminDraftPromoCodes));
-    if (codesChangedHere) stampSetting("wps_custom_promo_codes");
-  }
-
-  const setBadge = paintSaveStatus;
-
-  if (typeof render === "function") render();
-
-  // Saving used to stop here and still announce "saved to live site". It was
-  // not: rates, promo and invite codes only reached visitors when some album
-  // was published later, so a price edit read as live to the studio while
-  // every client was still quoted the old one. Publish for real, and say so
-  // only once GitHub has actually taken it.
-  setBadge("#d97706", "rgba(217,119,6,0.15)", "⏳ PUBLISHING TO LIVE SITE…");
-  if (typeof toast === "function") toast("Publishing rates & codes to the live site…");
-
-  const publish = window.publishStudioDataToLiveSite;
-  if (typeof publish !== "function") {
-    setBadge("#d97706", "rgba(217,119,6,0.15)", "⚠️ SAVED ON THIS DEVICE ONLY — NOT LIVE YET");
-    if (typeof toast === "function") toast("Saved on this device, but publishing is unavailable here. Open the site as admin and try again.");
-    return;
-  }
-
-  const ok = await publish();
-  const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  if (ok) {
-    try { localStorage.removeItem(UNPUBLISHED_CODES_KEY); } catch (e) {}
-    setBadge("#059669", "rgba(5,150,105,0.15)", `🟢 PUBLISHED TO LIVE SITE (${nowStr})`);
-    if (typeof toast === "function") toast("✅ Rates, promo & invite codes are live for every client within a few minutes.");
-  } else {
-    // syncToGitHub has already explained the specific failure in its own toast.
-    setBadge("#d97706", "rgba(217,119,6,0.15)", "⚠️ SAVED ON THIS DEVICE ONLY — PUBLISH FAILED, TRY AGAIN");
-  }
-};
-
+/* Prices save as they are typed (commitPrices in wireCalendar) and go to the
+   site with the one "Publish now" bar. Codes are dated only when a code itself
+   changes (persistAdminPromoCodes / persistAdminInviteCodes): publishing a
+   price from one device must never outdate a code published from another
+   (Sep 29 2026). */
 window.resetAdminCustomPackages = function() {
   /* Named for what it does: it drops this device's price edits and shows
      the live prices. It said "reset to default values", which it never did
@@ -2298,7 +2161,6 @@ window.resetAdminCustomPackages = function() {
     localStorage.removeItem("wps_at_wps_tfp_package");
     alert("This device now shows the live prices.");
     if (typeof renderAdminPackagesEditor === "function") renderAdminPackagesEditor();
-    if (typeof render === "function") render();
   }
 };
 
@@ -2319,8 +2181,7 @@ window.addNewAdminPackageRow = function() {
   localStorage.setItem("wps_custom_packages", JSON.stringify(pkgs));
   stampSetting("wps_custom_packages");
   if (typeof renderAdminPackagesEditor === "function") renderAdminPackagesEditor();
-  if (typeof toast === "function") toast(`➕ Package Tier #${nextNum} added! Adjust rates & click Save.`);
-  if (typeof render === "function") render();
+  if (typeof toast === "function") toast(`➕ Package ${nextNum} added. Set its name and price, then press "Publish now".`);
 };
 
 // Test shoots are gated behind an invite code, so the shareable link
@@ -2358,10 +2219,8 @@ window.deleteAdminPackageRow = function(index) {
     pkgs.splice(index, 1);
     localStorage.setItem("wps_custom_packages", JSON.stringify(pkgs));
     stampSetting("wps_custom_packages");
-  stampSetting("wps_custom_packages");
     if (typeof renderAdminPackagesEditor === "function") renderAdminPackagesEditor();
-    if (typeof toast === "function") toast("🗑️ Package tier removed!");
-    if (typeof render === "function") render();
+    if (typeof toast === "function") toast("🗑️ Package removed.");
   }
 };
 
@@ -2377,8 +2236,7 @@ window.moveAdminPackageRow = function(index, dir) {
   localStorage.setItem("wps_custom_packages", JSON.stringify(pkgs));
   stampSetting("wps_custom_packages");
   if (typeof renderAdminPackagesEditor === "function") renderAdminPackagesEditor();
-  if (typeof toast === "function") toast(`↕️ Reordered Package #${index + 1}!`);
-  if (typeof render === "function") render();
+  if (typeof toast === "function") toast("↕️ Packages reordered.");
 };
 
 
@@ -2772,7 +2630,7 @@ window.moveAdminPackageRow = function(index, dir) {
       if (typeof window.stampSetting === "function") window.stampSetting("wps_book_pictures");
       const body = document.getElementById("bookPicsBody");
       if (body) body.innerHTML = bookPicsHtml();
-      toast(`${said} Press “Save & push live” to show it on the booking page.`);
+      toast(`${said} Press “Publish now” to show it on the booking page.`);
     };
     document.addEventListener("change", (e) => {
       if (!e.target || e.target.id !== "bookPicsSame") return;
@@ -2792,12 +2650,6 @@ window.moveAdminPackageRow = function(index, dir) {
         saveBookPics({ ...window.getBookPictures(), [key]: t.dataset.id }, "Picture chosen.");
       } else if (t.dataset.act === "none") {
         saveBookPics({ ...window.getBookPictures(), [key]: "none" }, "No picture there.");
-      } else if (t.dataset.act === "publish") {
-        if (typeof window.publishStudioDataToLiveSite !== "function") { toast("Publishing is unavailable here. Open the site as admin and try again."); return; }
-        t.disabled = true;
-        const ok = await window.publishStudioDataToLiveSite();
-        t.disabled = false;
-        if (ok) toast("✅ The booking page pictures will be live within a few minutes.");
       }
     });
     document.addEventListener("change", (e) => {
@@ -3298,6 +3150,7 @@ window.WPS_DATA = ${JSON.stringify({ ACTIVITIES, TYPES, BRANDS, DEMO_SHOOTS: pub
             HOME_STUDIO_RATE_TFP: (function() {
               try {
                 const v = localStorage.getItem("wps_home_studio_rate_tfp");
+                if (v === "same") return null;
                 if (v !== null && v !== "") {
                   const n = parseInt(v, 10);
                   if (!isNaN(n) && n >= 0) return n;
@@ -4649,67 +4502,50 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
     showTab(once === "dates" ? "dates" : "shoots");
   }
 
+  /* The studio's admin screen in four tabs (Dec 2026, the owner: "remove redundance and enhace the UI and UX"): the
+     calendar, prices and codes, the booking page, and the studio and site. Everything that was on the one long page is
+     on one of them, and there is one Publish button: the bar at the bottom of the screen. */
   function viewCalendar() {
-    return `
-      <section class="page-head admin-page-head">
-        <div class="container admin-title-row">
-          <div>
-            <p class="eyebrow">Admin · Calendar</p>
-            <h1 class="admin-h1">Studio availability</h1>
-            <p class="admin-sub">Weekdays are closed to clients by default and weekends are open. Tap a day to block it, hold it, or add a booking.</p>
-          </div>
-          <div class="admin-title-actions">
-            <button type="button" class="admin-cal-btn" id="adminCalNewBookingBtn">Add booking</button>
-            <!-- Publishing is the "Publish now" bar at the bottom of every studio
-                 screen, which appears whenever something has not gone live. The
-                 calendar's own "Publish to live site" button did the same job
-                 and was removed (the owner, Oct 2026: "if it's not required then
-                 remove it"). -->
-            <button type="button" class="admin-cal-btn" id="adminCalExportBtn" title="Save every booking's client details to a spreadsheet file">Export bookings (CSV)</button>
-          </div>
-        </div>
-        ${bookingBackupNote()}
-      </section>
-      <section class="section container admin-calendar-wrap">
-        <!-- Two tabs (v631): Shoots is the calendar and settings exactly as they
-             were; Dates to remember is the studio's private list of birthdays,
-             anniversaries and milestones. The strip above both says what is
-             coming up, so a reminder is seen whichever tab is open. -->
+    const studioWord = window.studioName ? window.studioName() : "Home studio";
+    const tab = (key, label) => `<button type="button" class="studio-tab" role="tab" id="studioTab_${key}" data-studio-tab="${key}" aria-controls="studioPane_${key}" aria-selected="false">${label}</button>`;
+    const seg = (items) => `<div class="admin-cal-seg">${items.map(([id, label]) => `<button type="button" id="${id}" class="admin-cal-btn">${label}</button>`).join("")}</div>`;
+    const codesRow = (kind, title, note) => `<div class="codes-row"><div><strong>${title}</strong><span>${note}</span></div><div class="codes-acts"><button type="button" class="admin-cal-btn" data-code-add="${kind}">Add</button><button type="button" class="admin-cal-btn" data-code-open="${kind}" aria-expanded="false" aria-controls="admin${kind}Body">Open</button></div></div>`;
+    const codesBody = (kind, title, note) => `<div id="admin${kind}Body" class="studio-card cx-body" hidden>
+          <h3 class="admin-roster-title">${title}</h3>
+          <div class="cx-status"><span class="cx-status-note">${note}</span></div>
+          <div id="admin${kind}CodesGrid" class="cx-grid"></div>
+        </div>`;
+
+    const calendarPane = `
+        <!-- Two tabs (v631): Shoots is the calendar; Dates to remember is the
+             studio's private list of birthdays, anniversaries and milestones.
+             The strip above both says what is coming up, so a reminder is seen
+             whichever tab is open. -->
         <div class="rem-tabs" id="remTabs" role="tablist" aria-label="Calendar sections">
           <button type="button" class="admin-cal-btn rem-tab on" role="tab" id="remTabShoots" data-rem-tab="shoots" aria-selected="true" aria-controls="calShootsPane">Shoots</button>
           <button type="button" class="admin-cal-btn rem-tab" role="tab" id="remTabDates" data-rem-tab="dates" aria-selected="false" aria-controls="remPane">Dates to remember<span class="rem-badge" id="remTabBadge" hidden></span></button>
         </div>
         <div id="remStrip"></div>
         <div id="calShootsPane" role="tabpanel" aria-labelledby="remTabShoots">
+        <div class="studio-cal">
         <div class="admin-cal-card">
         <div class="admin-calendar-header">
           <div class="admin-cal-nav">
-            <button type="button" class="admin-cal-btn" id="adminCalPrev">‹ Prev</button>
+            <button type="button" class="admin-cal-btn" id="adminCalPrev" aria-label="Previous month">‹</button>
             <h2 class="admin-cal-title" id="adminCalMonthTitle">Loading...</h2>
-            <button type="button" class="admin-cal-btn" id="adminCalNext">Next ›</button>
+            <button type="button" class="admin-cal-btn" id="adminCalNext" aria-label="Next month">›</button>
             <button type="button" class="admin-cal-btn" id="adminCalToday">Today</button>
           </div>
-          <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
-            <div class="admin-cal-terms">
-              <span>Payment terms</span>
-              <div class="admin-cal-seg">
-                <button type="button" id="adminPay5050Btn" class="admin-cal-btn" style="cursor: pointer;">50 / 50</button>
-                <button type="button" id="adminPay503020Btn" class="admin-cal-btn" style="cursor: pointer;">50 / 30 / 20</button>
-                <button type="button" id="adminPay50301010Btn" class="admin-cal-btn" style="cursor: pointer;">50 / 30 / 10 / 10</button>
-              </div>
-            </div>
-            <div class="admin-cal-terms">
-              <span>Campaign / production terms</span>
-              <div class="admin-cal-seg">
-                <button type="button" id="adminProd503020Btn" class="admin-cal-btn" style="cursor: pointer;">50 / 30 / 20</button>
-                <button type="button" id="adminProd50301010Btn" class="admin-cal-btn" style="cursor: pointer;">50 / 30 / 10 / 10</button>
-              </div>
-            </div>
-            <button type="button" class="admin-cal-btn" id="adminCalResetBtn">Reset rules</button>
+          <div class="cal-key">
+            <span><i style="background: #2F6B4F;"></i>Open</span>
+            <span><i style="background: #A9AAB1;"></i>Closed</span>
+            <span><i style="background: #D24E1A;"></i>Booked</span>
+            <span><i style="background: #2C6BB5;"></i>Test shoot</span>
+            <button type="button" class="linkish" id="calKeyAll" aria-expanded="false" aria-controls="calLegendAll">All colours</button>
           </div>
         </div>
 
-        <div class="admin-cal-legend">
+        <div class="admin-cal-legend" id="calLegendAll" hidden>
           <span><i style="background: #2F6B4F;"></i>Open</span>
           <span><i style="background: #A9AAB1;"></i>Blocked (weekdays by default)</span>
           <span><i style="background: #D24E1A;"></i>Booked</span>
@@ -4723,18 +4559,89 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
         </div>
 
         <div id="adminCalGridContainer"></div>
+        <div class="cal-foot">
+          <span>Weekends open, weekdays closed, unless you change a day.</span>
+          <button type="button" class="admin-cal-btn" id="adminCalResetBtn">Reset rules</button>
+        </div>
         </div>
 
-        <div id="adminRosterWrap">
+        <div class="studio-side">
+        <div id="adminRosterWrap" class="studio-card">
           <div class="admin-roster-head">
             <h3 class="admin-roster-title">Upcoming</h3>
-            <span id="rosterCountBadge" style="font-family: var(--mono-font); font-size: var(--font-xs); color: var(--ink-soft); font-weight: 700;"></span>
+            <span id="rosterCountBadge" class="studio-count"></span>
           </div>
           <div id="bookingRosterGrid" class="booking-list"></div>
         </div>
+        <!-- Test shoots per month (v607). A month's confirmed test shoots on the
+             published calendar use up its places; a client asking for one in a
+             full month is told, and pointed at the next month with room. The
+             studio is never held to it. -->
+        <div class="studio-card" id="test-shoot-limits">
+          <h3 class="admin-roster-title">Test-shoot places</h3>
+          <div class="ts-most">
+            <label for="tsLimitDefault">Most months</label>
+            <span class="ts-step">
+              <button type="button" class="admin-cal-btn" id="tsLimitDown" aria-label="One test shoot fewer">−</button>
+              <input type="number" id="tsLimitDefault" min="0" max="99" step="1" placeholder="∞" />
+              <button type="button" class="admin-cal-btn" id="tsLimitUp" aria-label="One test shoot more">+</button>
+            </span>
+          </div>
+          <p class="studio-note">Empty means no limit. 0 means none.</p>
+          <div id="tsLimitOverview"></div>
+          <details class="ts-more">
+            <summary>Set a different number for one month</summary>
+            <div id="tsLimitMonths"></div>
+            <div class="ts-add">
+              <label class="field"><span>Month</span><input type="month" id="tsLimitMonthNew" /></label>
+              <label class="field"><span>Test shoots</span><input type="number" id="tsLimitMonthNewN" min="0" max="99" step="1" /></label>
+              <button type="button" class="admin-cal-btn" id="tsLimitAddBtn">Set this month</button>
+            </div>
+            <p class="studio-note">Once a month is full, a client asking for a test shoot in it is told so and pointed to the next month with room. Only <strong>confirmed</strong> test shoots on your published calendar use up a place — a hold doesn't. You can always add one more yourself; the limit is only for clients. A client whose date you agreed with them by email can still book a full month: give them an invite code for that date with <strong>Agreed by email</strong> switched on. Add each test shoot you accept to the calendar, because a client's request only counts once it is there and published.</p>
+          </details>
+          <p id="tsLimitStatus" role="status" aria-live="polite"></p>
+        </div>
+        </div>
+        </div>
+        </div>
+        <div id="remPane" role="tabpanel" aria-labelledby="remTabDates" hidden></div>`;
 
-        <div class="admin-settings">
-          <h3 class="admin-roster-title" style="margin-bottom: 12px;">Settings</h3>
+    const pricesPane = `
+        <div class="studio-card" id="studio-prices">
+          <div class="studio-card-head">
+            <div>
+              <h3 class="admin-roster-title">Packages &amp; ${esc(studioWord.toLowerCase())} prices</h3>
+              <p class="studio-note">Changes are saved on this computer as you make them. Publish when you are ready.</p>
+            </div>
+            <label class="pk-default">Default ${esc(studioWord.toLowerCase())} price <span class="pk-money"><span>₹</span><input type="number" id="homeStudioRateInput" min="0" step="500" value="${getHomeStudioRate()}" /></span></label>
+          </div>
+          <p id="pricesSaved" class="pk-saved" role="status" aria-live="polite"></p>
+          <div id="adminPackagesEditorGrid" class="pk-table"></div>
+          <div class="pk-foot">
+            <button type="button" class="admin-cal-btn" id="pkAddBtn">+ Add package</button>
+            <button type="button" class="admin-cal-btn" id="pkLiveBtn" title="Drop this device's price changes and use the live prices">Use live prices</button>
+            <span class="studio-note">⋯ holds: share link · move up or down · delete. An invite code that locks a venue carries its own price.</span>
+          </div>
+        </div>
+        <div class="studio-two">
+          <div class="studio-card" id="payment-terms">
+            <h3 class="admin-roster-title">Payment terms</h3>
+            <div class="terms-row admin-cal-terms"><span>Packages</span>${seg([["adminPay5050Btn", "50 / 50"], ["adminPay503020Btn", "50 / 30 / 20"], ["adminPay50301010Btn", "50 / 30 / 10 / 10"]])}</div>
+            <div class="terms-row admin-cal-terms"><span>Campaign / production</span>${seg([["adminProd503020Btn", "50 / 30 / 20"], ["adminProd50301010Btn", "50 / 30 / 10 / 10"]])}</div>
+          </div>
+          <div class="studio-card" id="studio-codes">
+            <h3 class="admin-roster-title">Codes</h3>
+            ${codesRow("Promo", "Promo codes", "Discounts, can also change the studio price")}
+            ${codesRow("Invite", "Invite codes", "Unlock test shoots")}
+          </div>
+        </div>
+        ${codesBody("Promo", "Promo codes", "Saved on this computer as you go. Clients get a change once you press <b>Publish now</b>.")}
+        <!-- Invite codes are a different tool from promo codes — they unlock the
+             test-shoot form rather than discount a package — so they keep their
+             own list. -->
+        ${codesBody("Invite", "Invite codes", "An invite code unlocks the test-shoot form. Saved on this computer as you go; talent get a change once you press <b>Publish now</b>.")}`;
+
+    const yourStudioPane = `
         <!-- Your studio (Oct 2026, the owner: "in future i might change my home …
              eventually i will buy my small studio space"). What it is, its name,
              the area shown on the site, the room limit and the finishing time —
@@ -4765,73 +4672,9 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
             <span style="font-size: var(--font-xs); color: var(--ink-soft);">Then publish to put it on the site.</span>
           </div>
         </div>`;
-        })()}
-        <!-- Test shoots per month (v607). A month's confirmed test shoots on the
-             published calendar use up its places; a client asking for one in a
-             full month is told, and pointed at the next month with room. The
-             studio is never held to it. -->
-        <div class="admin-panel" id="test-shoot-limits">
-          <div class="admin-panel-head">Test shoots per month</div>
-          <p style="font-size: var(--font-xs); color: var(--ink-soft); margin: 8px 0 12px;">How many test shoots you will do in a month. Once a month is full, a client asking for a test shoot in it is told so and pointed to the next month with room. Only <strong>confirmed</strong> test shoots on your published calendar use up a place — a hold doesn't. You can always add one more yourself; the limit is only for clients. A client whose date you agreed with them by email can still book a full month: give them an invite code for that date with <strong>Agreed by email</strong> switched on.</p>
-          <div style="display: flex; gap: 10px 16px; align-items: end; flex-wrap: wrap;">
-            <label class="field" style="margin: 0; max-width: 220px;"><span>Most months</span><input type="number" id="tsLimitDefault" min="0" max="99" step="1" placeholder="No limit" /></label>
-            <button type="button" class="admin-cal-btn" id="tsLimitDefaultBtn" style="font-weight: 800;">Update</button>
-            <span style="font-size: var(--font-xs); color: var(--ink-soft); padding-bottom: 10px;">Leave empty for no limit. 0 means none.</span>
-          </div>
-          <div style="margin-top: 16px;">
-            <span style="font-family: var(--mono-font); font-size: var(--font-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-soft);">Months that are different</span>
-            <div id="tsLimitMonths" style="display: flex; flex-direction: column; gap: 8px; margin-top: 8px;"></div>
-            <div style="display: flex; gap: 10px; align-items: end; flex-wrap: wrap; margin-top: 10px;">
-              <label class="field" style="margin: 0;"><span>Month</span><input type="month" id="tsLimitMonthNew" /></label>
-              <label class="field" style="margin: 0; max-width: 130px;"><span>Test shoots</span><input type="number" id="tsLimitMonthNewN" min="0" max="99" step="1" /></label>
-              <button type="button" class="admin-cal-btn" id="tsLimitAddBtn" style="font-weight: 800;">Set this month</button>
-            </div>
-          </div>
-          <div style="margin-top: 16px;">
-            <span style="font-family: var(--mono-font); font-size: var(--font-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-soft);">Where you stand</span>
-            <div id="tsLimitOverview" style="margin-top: 8px; font-size: var(--font-xs); line-height: 1.7;"></div>
-          </div>
-          <p id="tsLimitStatus" role="status" aria-live="polite" style="min-height: 1.4em; margin: 12px 0 0; font-size: var(--font-xs); font-weight: 700; color: var(--ink-soft);"></p>
-          <p style="font-size: var(--font-xs); color: var(--ink-soft); margin: 4px 0 0;">Press Update to save a change on this computer. Then press <strong>Publish now</strong> at the bottom of the screen to put it on the site — and add each test shoot you accept to the calendar, because a client's request only counts once it is there and published.</p>
-        </div>
-        <div class="admin-panel">
-          <div class="admin-panel-head" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; cursor: pointer; user-select: none;" onclick="const b=document.getElementById('adminPkgBody');const a=document.getElementById('adminPkgArrow');const open=b.style.display!=='none';b.style.display=open?'none':'block';a.textContent=open?'▼':'▲';">
-            <span style="display: flex; align-items: center; gap: 8px;">Package rates &amp; deliverables</span>
-            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-              <button type="button" class="admin-cal-btn primary" onclick="event.stopPropagation();window.saveAdminCustomPackages()">Save &amp; push live</button>
-              <button type="button" class="admin-cal-btn" onclick="event.stopPropagation();window.resetAdminCustomPackages()" title="Drop this device's price changes and use the live prices">Use live prices</button>
-              <span id="adminPkgArrow" style="font-size: var(--font-xs); color: var(--ink-soft); font-weight: 700;">▼</span>
-            </div>
-          </div>
-          <div id="adminPkgBody" style="display: none; margin-top: 12px;">
-            <span id="adminPricingSaveStatus" class="admin-save-status" style="font-size: var(--font-xs); font-weight: 700; color: #059669; background: rgba(5,150,105,0.12); padding: 4px 10px; border-radius: 12px; border: 1px solid #059669; font-family: var(--mono-font); display: inline-block; margin-bottom: 8px;">🟢 ALL CHANGES SAVED TO LIVE SITE</span>
-            <p style="font-size: var(--font-xs); color: var(--ink-soft); margin: 0 0 12px 0;">Edit max package rates (INR), package names, or deliverable descriptions. These deliverables are the defaults: a promo code can set its own for paid shoots, and an invite code for test shoots. Click <strong>Save &amp; Push Live</strong> to update booking forms.</p>
-            <div style="background: var(--paper); border: 1px solid var(--accent); border-radius: 8px; padding: 12px 16px; margin-bottom: 12px;">
-              <span style="font-size: var(--font-xs); font-weight: 700; color: var(--accent-text); display: block; margin-bottom: 4px; text-transform: uppercase;">🏠 ${esc(window.studioText("Home Studio Rental (Sector 46, Noida)"))}</span>
-              <p style="font-size: var(--font-xs); color: var(--ink-soft); margin: 0 0 8px 0; font-family: 'Archivo', sans-serif;">Charged when someone picks the home studio, and shown as its own line in their quote. Set <strong>0</strong> to switch it off. An invite code that locks a venue carries its own price and ignores both of these.</p>
-              <div style="display: flex; align-items: flex-end; gap: 18px; flex-wrap: wrap;">
-                <div>
-                  <span style="font-size: var(--font-xs); font-weight: 700; color: var(--ink-soft); display: block; margin-bottom: 4px; text-transform: uppercase;">Paid shoots</span>
-                  <div style="display: flex; align-items: center; gap: 8px;">
-                    <span style="font-weight: 800; color: #059669; font-size: var(--font-sm);">₹</span>
-                    <input type="number" id="homeStudioRateInput" min="0" step="500" value="${getHomeStudioRate()}" oninput="window.markUnsavedChanges && window.markUnsavedChanges()" style="width: 140px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; font-family: inherit; font-size: var(--font-xs); font-weight: 800; color: #059669; background: var(--bone);" />
-                  </div>
-                </div>
-                <div>
-                  <span style="font-size: var(--font-xs); font-weight: 700; color: var(--ink-soft); display: block; margin-bottom: 4px; text-transform: uppercase;">Test shoots (TFP)</span>
-                  <div style="display: flex; align-items: center; gap: 8px;">
-                    <span style="font-weight: 800; color: #059669; font-size: var(--font-sm);">₹</span>
-                    <input type="number" id="homeStudioRateTfpInput" min="0" step="500" placeholder="same as paid" value="${(function(){ try { const v = localStorage.getItem("wps_home_studio_rate_tfp"); if (v !== null && v !== "") return v; const p = window.WPS_DATA && window.WPS_DATA.HOME_STUDIO_RATE_TFP; return (typeof p === "number") ? p : ""; } catch(e) { return ""; } })()}" oninput="window.markUnsavedChanges && window.markUnsavedChanges()" style="width: 140px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; font-family: inherit; font-size: var(--font-xs); font-weight: 800; color: #059669; background: var(--bone);" />
-                  </div>
-                </div>
-              </div>
-              <p style="font-size: var(--font-xs); color: var(--ink-soft); margin: 8px 0 0 0; font-family: 'Archivo', sans-serif;">Leave the test-shoot box <strong>empty</strong> and collaborations pay the same as paid shoots.</p>
-              <p style="font-size: var(--font-xs); color: var(--ink-soft); margin: 8px 0 0 0; font-family: 'Archivo', sans-serif;">Any package below can have <strong>its own studio fee</strong> in place of this one. Leave its box empty to follow this rate, or put <strong>0</strong> if the studio comes with that package.</p>
-            </div>
-            <div id="adminPackagesEditorGrid" style="display: flex; flex-direction: column; gap: 8px;"></div>
-          </div>
-        </div>
+        })()}`;
 
+    const slideshowPane = `
         <!-- Home page slideshow (v527): the photos are ticked "Slideshow" ("Home"
              until v642) on their tiles in the album form; this sets how long
              each stays up. -->
@@ -4843,14 +4686,16 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
             <span style="font-size: var(--font-xs); color: var(--ink-soft);">${(() => { const n = (window.SHOOTS || window.WPS_DATA?.DEMO_SHOOTS || []).reduce((c, s) => c + (s.photos || []).filter((p) => p.onHome).length, 0); return n ? `${n} photo${n === 1 ? "" : "s"} ticked “Slideshow”.` : "No photos ticked yet — tick “Slideshow” on photos in an album; until then the newest album’s cover shows."; })()}</span>
           </div>
           <p style="font-size: var(--font-xs); color: var(--ink-soft); margin: 8px 0 0;">Between 3 and 30. Publish to show a change on the site.</p>
-        </div>
+        </div>`;
 
+    const bookPicsPane = `
         <!-- The pictures beside the booking form (the owner, Nov 2026): one for models, one for campaigns, or one for both. -->
         <div class="admin-panel" id="booking-pictures">
           <div class="admin-panel-head">Booking page pictures</div>
           <div id="bookPicsBody">${bookPicsHtml()}</div>
-        </div>
+        </div>`;
 
+    const pdfPane = `
         <!-- What a client pays to download the portfolio PDF they build on the
              Model Portfolio page, and the UPI ID it's paid to. Published with
              the rates, since visitors can only read data.js. The on/off switch
@@ -4862,7 +4707,6 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
               <label class="pp-switch" onclick="event.stopPropagation()"><input type="checkbox" id="portfolioPdfEnabledInput" aria-label="Portfolio PDF for clients" ${getPortfolioPdfSettings().enabled ? "checked" : ""} onchange="window.saveAdminPortfolioPdfSettings()" /><span class="pp-switch-track" aria-hidden="true"></span><span id="portfolioPdfEnabledLabel">${getPortfolioPdfSettings().enabled ? "On" : "Off"}</span></label>
             </span>
             <div style="display: flex; gap: 8px; align-items: center;">
-              <button type="button" class="admin-cal-btn primary" onclick="event.stopPropagation();window.saveAdminPortfolioPdfSettings()">Save &amp; push live</button>
               <span id="adminPdfArrow" style="font-size: var(--font-xs); color: var(--ink-soft); font-weight: 700;">▼</span>
             </div>
           </div>
@@ -4892,48 +4736,33 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
           </div>
         </div>
 
-        <div class="admin-panel">
-          <div class="admin-panel-head" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; cursor: pointer; user-select: none;" onclick="const b=document.getElementById('adminPromoBody');const a=document.getElementById('adminPromoArrow');const open=b.style.display!=='none';b.style.display=open?'none':'block';a.textContent=open?'▼':'▲';">
-            <span style="display: flex; align-items: center; gap: 8px;">Promo codes</span>
-            <div style="display: flex; gap: 8px; align-items: center;">
-              <button type="button" class="admin-cal-btn" onclick="event.stopPropagation();document.getElementById('adminPromoBody').style.display='block';document.getElementById('adminPromoArrow').textContent='▲';window.addNewAdminPromoCode()">Add promo code</button>
-              <button type="button" class="admin-cal-btn primary" id="adminPromoSaveBtn" onclick="event.stopPropagation();window.saveAdminCustomPackages()">Save &amp; push live</button>
-              <span id="adminPromoArrow" style="font-size: var(--font-xs); color: var(--ink-soft); font-weight: 700;">▼</span>
-            </div>
-          </div>
-          <div id="adminPromoBody" class="cx-body" style="display: none;">
-            <div class="cx-status">
-              <span class="admin-save-status cx-pill">🟢 ALL CHANGES SAVED TO LIVE SITE</span>
-              <span class="cx-status-note">Saved on this computer as you go. Clients get a change once you press <b>Save &amp; push live</b>, which sends rates, promo codes and invite codes together.</span>
-            </div>
-            <div id="adminPromoCodesGrid" class="cx-grid"></div>
-          </div>
-        </div>
+`;
 
-        <!-- Invite codes are a different tool from promo codes — they unlock
-             the test-shoot form rather than discount a package — so they get
-             their own panel instead of sharing the promo one. -->
-        <div class="admin-panel">
-          <div class="admin-panel-head" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; cursor: pointer; user-select: none;" onclick="const b=document.getElementById('adminInviteBody');const a=document.getElementById('adminInviteArrow');const open=b.style.display!=='none';b.style.display=open?'none':'block';a.textContent=open?'▼':'▲';">
-            <span style="display: flex; align-items: center; gap: 8px;">Invite codes <span style="font-weight: 400; color: var(--ink-soft); font-size: 12.5px;">— test shoot / TFP unlocks</span></span>
-            <div style="display: flex; gap: 8px; align-items: center;">
-              <button type="button" class="admin-cal-btn" onclick="event.stopPropagation();document.getElementById('adminInviteBody').style.display='block';document.getElementById('adminInviteArrow').textContent='▲';window.addNewAdminInviteCode()">Add invite code</button>
-              <button type="button" class="admin-cal-btn primary" id="adminInviteSaveBtn" onclick="event.stopPropagation();window.saveAdminCustomPackages()">Save &amp; push live</button>
-              <span id="adminInviteArrow" style="font-size: var(--font-xs); color: var(--ink-soft); font-weight: 700;">▼</span>
-            </div>
+    return `
+      <section class="page-head admin-page-head">
+        <div class="container admin-title-row">
+          <div>
+            <h1 class="admin-h1">Studio admin</h1>
+            <p class="admin-sub" data-studio-only="calendar">Weekends are open to clients, weekdays are closed. Tap a day to block it, hold it, or add a booking.</p>
           </div>
-          <div id="adminInviteBody" class="cx-body" style="display: none;">
-            <div class="cx-status">
-              <span class="admin-save-status cx-pill">🟢 ALL CHANGES SAVED TO LIVE SITE</span>
-              <span class="cx-status-note">An invite code unlocks the test-shoot form. Saved on this computer as you go; talent get a change once you press <b>Save &amp; push live</b>.</span>
-            </div>
-            <div id="adminInviteCodesGrid" class="cx-grid"></div>
+          <!-- Publishing is the "Publish now" bar at the bottom of every studio
+               screen, which appears whenever something has not gone live (the
+               owner, Oct 2026: "if it's not required then remove it"). -->
+          <div class="admin-title-actions" data-studio-only="calendar">
+            <button type="button" class="admin-cal-btn primary" id="adminCalNewBookingBtn">+ Add booking</button>
+            <button type="button" class="admin-cal-btn" id="adminCalExportBtn" title="Save every booking's client details to a spreadsheet file">Export bookings (CSV)</button>
           </div>
         </div>
-
+        <div data-studio-only="calendar">${bookingBackupNote()}</div>
+      </section>
+      <section class="section container admin-calendar-wrap">
+        <div class="studio-tabs" role="tablist" aria-label="Studio admin sections">
+          ${tab("calendar", "Calendar")}${tab("prices", "Prices &amp; codes")}${tab("booking-page", "Booking page")}${tab("studio", "Studio &amp; site")}
         </div>
-        </div>
-        <div id="remPane" role="tabpanel" aria-labelledby="remTabDates" hidden></div>
+        <div id="studioPane_calendar" role="tabpanel" aria-labelledby="studioTab_calendar">${calendarPane}</div>
+        <div id="studioPane_prices" role="tabpanel" aria-labelledby="studioTab_prices" hidden>${pricesPane}</div>
+        <div id="studioPane_booking-page" role="tabpanel" aria-labelledby="studioTab_booking-page" hidden>${bookPicsPane}</div>
+        <div id="studioPane_studio" role="tabpanel" aria-labelledby="studioTab_studio" hidden>${yourStudioPane}${slideshowPane}${pdfPane}</div>
 
         <div style="margin-top: 32px; border-top: 1px solid var(--line); padding-top: 20px; text-align: center;">
           <a href="/contracts" data-link class="admin-cal-btn">Contract vault &rarr;</a>
@@ -5829,13 +5658,13 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
   const LIVE_LOOK = {
     live: ["✓ LIVE", "rgba(5,150,105,0.12)", "#059669", "Clients can use this code on the booking page now."],
     going: ["⏳ GOING LIVE", "rgba(37,99,235,0.12)", "#2563eb", "Published — the site is rebuilding. Clients can use it in about 2 minutes, and this turns to LIVE by itself."],
-    new: ["ONLY ON THIS COMPUTER — NOT LIVE", "rgba(217,119,6,0.14)", "#d97706", "Clients who type this code are told it is not recognised. Press Save & push live to publish it."],
-    changed: ["EDITED HERE — NOT LIVE YET", "rgba(217,119,6,0.14)", "#d97706", "Clients still get the version on the site. Press Save & push live to publish this one."],
+    new: ["ONLY ON THIS COMPUTER — NOT LIVE", "rgba(217,119,6,0.14)", "#d97706", "Clients who type this code are told it is not recognised. Press Publish now to publish it."],
+    changed: ["EDITED HERE — NOT LIVE YET", "rgba(217,119,6,0.14)", "#d97706", "Clients still get the version on the site. Press Publish now to publish this one."],
     checking: ["Checking the site…", "rgba(120,120,120,0.14)", "var(--ink-soft)", "Looking at what the live site holds for this code."]
   };
   const LIVE_NOTES = {
-    new: "Clients can't use this code yet — press Save & push live.",
-    changed: "Clients still get the old version — press Save & push live to send this one."
+    new: "Clients can't use this code yet — press Publish now.",
+    changed: "Clients still get the old version — press Publish now to send this one."
   };
   const livePill = (state) => {
     const look = LIVE_LOOK[state];
@@ -5869,8 +5698,8 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
             ? [v.flat ? `Flat ₹${Number(v.flat).toLocaleString("en-IN")} off` : v.pct ? `${v.pct}% off` : "Home studio only", v.label].filter(Boolean).join(" — ")
             : (v.desc || "Invite code");
           const why = wasRemoved
-            ? "You removed it on this computer, but clients can still use it until you press Save & push live."
-            : "Clients can use it, but it isn't in this computer's list (it was made or changed on another device). Save & push live from here would take it off the site — press Keep it to stop that.";
+            ? "You removed it on this computer, but clients can still use it until you press Publish now."
+            : "Clients can use it, but it isn't in this computer's list (it was made or changed on another device). Publishing from here would take it off the site — press Keep itto stop that.";
           return `
             <article class="code-live-ghost cx-card is-ghost">
               <div class="cx-card-head">
@@ -6173,93 +6002,149 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
           + `<div id="inviteLiveSummary" class="code-live-summary cx-summary"></div>`
           + (inviteItemsHtml || `<p class="cx-empty">No invite codes yet. Press <b>Add invite code</b> above to make the first one.</p>`)
           + `<div id="inviteLiveGhosts" style="display: contents;"></div>`;
-        if (window.codesAreUnpublished()) markUnsavedChanges();
         // Each code's LIVE / NOT LIVE badge: at once from what is known, then
         // from the live site itself.
         paintCodeLive();
         checkCodesLive();
       }
 
-      // Attach input change listener to flip status badge to UNSAVED CHANGES
-      setTimeout(() => {
-        const editorInputs = document.querySelectorAll(".pkg-edit-name, .pkg-edit-price, .pkg-edit-studiofee, .pkg-edit-specs");
-        editorInputs.forEach(input => {
-          input.addEventListener("input", () => markUnsavedChanges());
-        });
-      }, 50);
+      renderPriceTable();
+    }
 
-      const pkgsGrid = $("#adminPackagesEditorGrid");
-      if (!pkgsGrid) return;
+    /* Packages and their studio prices, in one table (Dec 2026, the owner: "for each deliverable i can set individual
+       home studio prices"). Every change is kept on this device as it is made, and only what actually changed is
+       written and dated, so a price left alone never beats a newer one made on another device. It goes live with
+       Publish now. */
+    const rupee = (n) => `₹${Number(n).toLocaleString("en-IN")}`;
+    // The test-shoot studio price in force: this device's choice, else the published one, else the default above.
+    function tfpFeeState() {
+      const asFee = (n) => ({ mode: n === 0 ? "included" : "own", fee: n });
+      try {
+        const saved = localStorage.getItem("wps_home_studio_rate_tfp");
+        if (saved === "same") return { mode: "default" };
+        if (saved !== null && saved !== "") { const n = parseInt(saved, 10); if (!isNaN(n) && n >= 0) return asFee(n); }
+      } catch (e) {}
+      const pub = window.WPS_DATA && window.WPS_DATA.HOME_STUDIO_RATE_TFP;
+      return typeof pub === "number" && pub >= 0 ? asFee(pub) : { mode: "default" };
+    }
+    function renderPriceTable() {
+      const grid = $("#adminPackagesEditorGrid");
+      if (!grid) return;
+      const studioWord = window.studioName ? window.studioName() : "Home studio";
       const pkgs = getAdminPackages();
-      pkgsGrid.innerHTML = pkgs.map((p, idx) => `
-        <div class="admin-pkg-editor-row" style="background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; display: grid; grid-template-columns: 1.4fr 0.9fr 1fr 2fr 1.3fr; gap: 10px; align-items: end;">
-          <div>
-            <span style="font-size: var(--font-xs); font-weight: 700; color: var(--accent-text); display: block; margin-bottom: 4px; text-transform: uppercase;">Package Name #${idx+1}</span>
-            <input type="text" class="pkg-edit-name" value="${esc(p.name)}" style="width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; font-family: inherit; font-size: var(--font-xs); font-weight: 700; background: var(--bone); color: var(--ink);" />
+      const std = getHomeStudioRate(false);
+      const tfp = getAdminTfpPackage(), tfpFee = tfpFeeState();
+      const cell = (cls, label, inner) => `<label class="pk-c ${cls}"><span class="pk-lbl">${label}</span>${inner}</label>`;
+      const studioCell = (mode, fee, who, cls, id) => `<div class="pk-c pk-studio" data-mode="${mode}">
+          <span class="pk-lbl">${esc(studioWord)} price</span>
+          <div class="pk-seg" role="group" aria-label="${esc(studioWord)} price for ${esc(who)}">
+            ${[["default", "Default"], ["own", "Own price"], ["included", "Included"]].map(([k, l]) => `<button type="button" data-fee="${k}" aria-pressed="${k === mode}">${l}</button>`).join("")}
           </div>
-          <div>
-            <span style="font-size: var(--font-xs); font-weight: 700; color: var(--accent-text); display: block; margin-bottom: 4px; text-transform: uppercase;">Max Rate (INR ₹)</span>
-            <input type="number" class="pkg-edit-price" value="${p.price}" style="width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; font-family: inherit; font-size: var(--font-xs); font-weight: 800; color: #059669; background: var(--bone);" />
-          </div>
-          <!-- What the studio costs WITH this package (v624). Empty follows the standard rate set above; a number replaces
-               it; 0 means the studio comes with the package. -->
-          <div>
-            <span style="font-size: var(--font-xs); font-weight: 700; color: var(--accent-text); display: block; margin-bottom: 4px; text-transform: uppercase;">${esc(window.studioName ? window.studioName() : "Home studio")} fee (₹)</span>
-            <input type="number" min="0" step="500" class="pkg-edit-studiofee" value="${window.packageStudioFee(p) === null ? "" : window.packageStudioFee(p)}" placeholder="Standard ₹${Number(getHomeStudioRate(false)).toLocaleString("en-IN")}" title="Empty: this package uses the standard rate set above. A number: what this package pays for the studio. 0: the studio comes with the package." style="width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; font-family: inherit; font-size: var(--font-xs); font-weight: 800; color: #059669; background: var(--bone);" />
-          </div>
-          <div>
-            <span style="font-size: var(--font-xs); font-weight: 700; color: var(--accent-text); display: block; margin-bottom: 4px; text-transform: uppercase;">Deliverable Specs</span>
-            <input type="text" class="pkg-edit-specs" value="${esc(p.specs)}" style="width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; font-family: inherit; font-size: var(--font-xs); background: var(--bone); color: var(--ink);" />
-          </div>
-          <div>
-            <span style="font-size: var(--font-xs); font-weight: 700; color: var(--accent-text); display: block; margin-bottom: 4px; text-transform: uppercase;">Delivery time</span>
-            <input type="text" class="pkg-edit-delivery" value="${esc(p.delivery || "")}" placeholder="Optional · e.g. 10 working days" title="Optional — shown on the quote" style="width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; font-family: inherit; font-size: var(--font-xs); background: var(--bone); color: var(--ink);" />
-          </div>
-          <div style="display: flex; gap: 4px; justify-content: flex-end; grid-column: 1 / -1;">
-            <button type="button" class="admin-cal-btn" onclick="window.copyPackageBookingLink(${p.price})" title="Copy Shareable Booking Link" style="font-size: var(--font-xs); padding: 6px 8px; border-color: var(--accent-text); color: var(--accent-text); font-weight: 700;">🔗 Share Link</button>
-            <button type="button" class="admin-cal-btn" onclick="window.moveAdminPackageRow(${idx}, -1)" title="Move Up" ${idx === 0 ? 'disabled style="opacity:0.3; cursor:not-allowed; padding:6px 8px; font-size: var(--font-xs);"' : 'style="padding:6px 8px; font-size: var(--font-xs);"'}>▲</button>
-            <button type="button" class="admin-cal-btn" onclick="window.moveAdminPackageRow(${idx}, 1)" title="Move Down" ${idx === pkgs.length - 1 ? 'disabled style="opacity:0.3; cursor:not-allowed; padding:6px 8px; font-size: var(--font-xs);"' : 'style="padding:6px 8px; font-size: var(--font-xs);"'}>▼</button>
-            <button type="button" class="admin-cal-btn" onclick="window.deleteAdminPackageRow(${idx})" title="Delete Package Tier" style="color: var(--danger-text); border-color: rgba(178,34,34,0.3); padding: 6px 8px; font-size: var(--font-xs);">🗑️</button>
-          </div>
-        </div>
-      `).join("") + (() => {
-        // Test-shoot row: same shape as a tier, but no fee (the TFP home
-        // studio rental is set above) and no reorder/delete — there is
-        // exactly one. Its deliverables line feeds the booking form's
-        // test-shoot notices, the terms modal and the quote.
-        const tfp = getAdminTfpPackage();
-        return `
-        <div class="admin-pkg-editor-row admin-pkg-editor-row--tfp" style="background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; display: grid; grid-template-columns: 1.4fr 0.9fr 1fr 2fr 1.3fr; gap: 10px; align-items: end;">
-          <div>
-            <span style="font-size: var(--font-xs); font-weight: 700; color: var(--accent-text); display: block; margin-bottom: 4px; text-transform: uppercase;">Test shoot / TFP</span>
-            <input type="text" id="tfpPkgName" value="${esc(tfp.name)}" oninput="window.markUnsavedChanges && window.markUnsavedChanges()" style="width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; font-family: inherit; font-size: var(--font-xs); font-weight: 700; background: var(--bone); color: var(--ink);" />
-          </div>
-          <div>
-            <span style="font-size: var(--font-xs); font-weight: 700; color: var(--accent-text); display: block; margin-bottom: 4px; text-transform: uppercase;">Fee</span>
-            <div style="padding: 8px 10px; border: 1px dashed var(--line); border-radius: 6px; font-size: var(--font-xs); color: var(--ink-soft); background: transparent;">No fee</div>
-          </div>
-          <div>
-            <span style="font-size: var(--font-xs); font-weight: 700; color: var(--accent-text); display: block; margin-bottom: 4px; text-transform: uppercase;">${esc(window.studioName ? window.studioName() : "Home studio")} fee (₹)</span>
-            <div style="padding: 8px 10px; border: 1px dashed var(--line); border-radius: 6px; font-size: var(--font-xs); color: var(--ink-soft); background: transparent;">Test-shoot rate, set above</div>
-          </div>
-          <div>
-            <span style="font-size: var(--font-xs); font-weight: 700; color: var(--accent-text); display: block; margin-bottom: 4px; text-transform: uppercase;">Deliverable Specs</span>
-            <input type="text" id="tfpPkgSpecs" value="${esc(tfp.specs)}" oninput="window.markUnsavedChanges && window.markUnsavedChanges()" style="width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; font-family: inherit; font-size: var(--font-xs); background: var(--bone); color: var(--ink);" />
-          </div>
-          <div>
-            <span style="font-size: var(--font-xs); font-weight: 700; color: var(--accent-text); display: block; margin-bottom: 4px; text-transform: uppercase;">Delivery time</span>
-            <input type="text" id="tfpPkgDelivery" value="${esc(tfp.delivery || "")}" oninput="window.markUnsavedChanges && window.markUnsavedChanges()" placeholder="Optional · e.g. 14 working days" title="Optional — shown on the quote" style="width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; font-family: inherit; font-size: var(--font-xs); background: var(--bone); color: var(--ink);" />
-          </div>
-          <div style="display: flex; gap: 4px; justify-content: flex-end; grid-column: 1 / -1;">
-            <button type="button" class="admin-cal-btn" onclick="window.copyTfpBookingLink()" title="Copy a booking link that opens the test-shoot form with your primary invite code" style="font-size: var(--font-xs); padding: 6px 8px; border-color: var(--accent-text); color: var(--accent-text); font-weight: 700;">Share link</button>
-          </div>
+          <span class="pk-money"><span>₹</span><input type="number" min="0" step="500"${id ? ` id="${id}"` : ""}${cls ? ` class="${cls}"` : ""} value="${fee}"${mode === "own" ? "" : " disabled"} aria-label="${esc(studioWord)} price in rupees for ${esc(who)}" /></span>
         </div>`;
-      })() + `
-        <div style="margin-top: 8px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
-          <button type="button" class="admin-cal-btn primary" onclick="window.addNewAdminPackageRow()" style="font-size: var(--font-xs); padding: 6px 14px; font-weight: 700;">Add package tier (${pkgs.length} now)</button>
-          <span style="font-size: var(--font-xs); color: var(--ink-soft); font-family: var(--mono-font);">Reorder with ▲ ▼ · the test-shoot row is fixed and carries no fee.</span>
-        </div>
-      `;
+      const menu = (who, items) => `<details class="pk-menu"><summary aria-label="More for ${esc(who)}">⋯</summary><div>${items}</div></details>`;
+      grid.innerHTML = `<div class="pk-row pk-head" aria-hidden="true"><span>Package</span><span>What they get</span><span>Price</span><span>${esc(studioWord)} price</span><span>Delivery</span><span></span></div>`
+        + pkgs.map((p, idx) => {
+          const own = window.packageStudioFee(p);
+          const mode = own === null ? "default" : own === 0 ? "included" : "own";
+          return `<div class="admin-pkg-editor-row pk-row" data-idx="${idx}">
+            ${cell("pk-name", "Package", `<textarea class="pkg-edit-name" rows="2">${esc(p.name)}</textarea>`)}
+            ${cell("pk-specs", "What they get", `<textarea class="pkg-edit-specs" rows="2">${esc(p.specs)}</textarea>`)}
+            ${cell("pk-price", "Price", `<span class="pk-money"><span>₹</span><input type="number" min="1" step="1" class="pkg-edit-price" value="${esc(String(p.price))}" /></span>`)}
+            ${studioCell(mode, own === null ? std : own, p.name, "pkg-edit-studiofee", "")}
+            ${cell("pk-delivery", "Delivery", `<input type="text" class="pkg-edit-delivery" value="${esc(p.delivery || "")}" placeholder="—" title="Optional, shown on the quote · e.g. 10 working days" />`)}
+            ${menu(p.name, `<button type="button" data-pk="link">Copy share link</button>
+              <button type="button" data-pk="up"${idx === 0 ? " disabled" : ""}>Move up</button>
+              <button type="button" data-pk="down"${idx === pkgs.length - 1 ? " disabled" : ""}>Move down</button>
+              <button type="button" data-pk="delete" class="is-danger">Delete</button>`)}
+          </div>`;
+        }).join("")
+        /* The test-shoot row: no shoot fee and no reorder or delete, there is exactly one. Its deliverables line feeds
+           the booking form's test-shoot notices, the terms window and the quote. */
+        + `<div class="admin-pkg-editor-row admin-pkg-editor-row--tfp pk-row">
+            ${cell("pk-name", "Test shoot", `<textarea id="tfpPkgName" rows="2">${esc(tfp.name)}</textarea>`)}
+            ${cell("pk-specs", "What they get", `<textarea id="tfpPkgSpecs" rows="2">${esc(tfp.specs)}</textarea>`)}
+            <div class="pk-c pk-price"><span class="pk-lbl">Price</span><span class="pk-nofee">No fee</span></div>
+            ${studioCell(tfpFee.mode, tfpFee.mode === "default" ? std : tfpFee.fee, "test shoots", "", "homeStudioRateTfpInput")}
+            ${cell("pk-delivery", "Delivery", `<input type="text" id="tfpPkgDelivery" value="${esc(tfp.delivery || "")}" placeholder="—" title="Optional, shown on the quote · e.g. 14 working days" />`)}
+            ${menu("test shoots", `<button type="button" data-pk="tfp-link">Copy share link</button>`)}
+          </div>`;
+    }
+    // Keeps what was typed or picked in the table. A box left empty or unreadable goes back to what it was.
+    function commitPrices() {
+      const grid = $("#adminPackagesEditorGrid");
+      if (!grid || !grid.firstElementChild) return;
+      const line = (el) => String((el && el.value) || "").replace(/\s*[\r\n]+\s*/g, " ").trim();
+      const keep = (name, value) => { try { localStorage.setItem(name, value); stampSetting(name); return true; } catch (e) { toast("Not saved: this browser's storage for the site is full."); return false; } };
+      const kept = [];
+      let changed = false, packagesChanged = false;
+      const before = getAdminPackages();
+      const updated = [...grid.querySelectorAll(".admin-pkg-editor-row:not(.admin-pkg-editor-row--tfp)")].map((row, i) => {
+        const old = before[i] || {};
+        const q = (s) => row.querySelector(s);
+        const name = line(q(".pkg-edit-name")) || old.name;
+        const specs = line(q(".pkg-edit-specs")) || old.specs;
+        q(".pkg-edit-name").value = name;
+        q(".pkg-edit-specs").value = specs;
+        const typed = Number(q(".pkg-edit-price").value);
+        const price = Number.isInteger(typed) && typed > 0 ? typed : old.price;
+        if (price !== typed) { q(".pkg-edit-price").value = price; kept.push(`${name}: price kept at ${rupee(price)}`); }
+        const delivery = line(q(".pkg-edit-delivery"));
+        const mode = q(".pk-studio").dataset.mode;
+        const was = window.packageStudioFee(old);
+        let fee = null;
+        if (mode === "included") fee = 0;
+        else if (mode === "own") {
+          const f = window.packageStudioFee({ studioFee: line(q(".pkg-edit-studiofee")) });
+          fee = f !== null ? f : (was !== null ? was : getHomeStudioRate(false));
+          q(".pkg-edit-studiofee").value = fee;
+        }
+        if (name !== old.name || specs !== old.specs || price !== old.price || delivery !== (old.delivery || "") || fee !== was) packagesChanged = true;
+        const next = { ...old, id: `pkg_${i + 1}`, name, price, specs };
+        delete next.studioFee;
+        delete next.delivery;
+        if (fee !== null) next.studioFee = fee;
+        if (delivery) next.delivery = delivery;
+        return next;
+      });
+      if (packagesChanged && updated.length === before.length && keep("wps_custom_packages", JSON.stringify(updated))) changed = true;
+
+      const cur = getAdminTfpPackage();
+      const tfpName = line($("#tfpPkgName")) || cur.name, tfpSpecs = line($("#tfpPkgSpecs")) || cur.specs, tfpDelivery = line($("#tfpPkgDelivery"));
+      $("#tfpPkgName").value = tfpName;
+      $("#tfpPkgSpecs").value = tfpSpecs;
+      if (tfpName !== cur.name || tfpSpecs !== cur.specs || tfpDelivery !== (cur.delivery || "")) {
+        if (keep("wps_tfp_package", JSON.stringify({ ...cur, name: tfpName, specs: tfpSpecs, delivery: tfpDelivery }))) changed = true;
+      }
+
+      // The default studio price. Empty is "leave it as it was", not zero: clearing it by accident must not make the studio free.
+      const rateEl = $("#homeStudioRateInput");
+      if (rateEl) {
+        const raw = rateEl.value.trim(), n = Number(raw), now = getHomeStudioRate(false);
+        if (raw !== "" && Number.isInteger(n) && n >= 0) { if (n !== now && keep("wps_home_studio_rate", String(n))) changed = true; }
+        else { rateEl.value = now; kept.push(`Default price kept at ${rupee(now)}`); }
+      }
+
+      const tfpInput = $("#homeStudioRateTfpInput");
+      if (tfpInput) {
+        const mode = tfpInput.closest(".pk-studio").dataset.mode, was = tfpFeeState();
+        if (mode === "default") { if (was.mode !== "default" && keep("wps_home_studio_rate_tfp", "same")) changed = true; }
+        else {
+          let n = mode === "included" ? 0 : window.packageStudioFee({ studioFee: tfpInput.value.trim() });
+          if (n === null) n = was.mode === "default" ? getHomeStudioRate(false) : was.fee;
+          tfpInput.value = n;
+          if ((was.mode === "default" || was.fee !== n) && keep("wps_home_studio_rate_tfp", String(n))) changed = true;
+        }
+      }
+
+      const std = getHomeStudioRate(false);
+      grid.querySelectorAll(".pk-studio").forEach((c) => {
+        const input = c.querySelector("input");
+        if (c.dataset.mode === "default") input.value = std;
+        else if (c.dataset.mode === "included") input.value = 0;
+      });
+      const said = $("#pricesSaved");
+      if (said && (kept.length || changed)) said.textContent = [changed ? "✓ Saved on this computer. Press Publish now to show it on the site." : "", ...kept].filter(Boolean).join(" · ");
     }
     // The global add/edit/delete handlers for promo & invite codes guard on
     // `typeof renderAdminPackagesEditor === "function"` to repaint this grid;
@@ -6419,7 +6304,7 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
       const pastBookings = allBookings.filter(b => b.dateKey < todayKey).sort((a, b) => b.dateKey.localeCompare(a.dateKey));
 
       if (countBadge) {
-        countBadge.textContent = `${upcomingBookings.length} Active Upcoming · ${pastBookings.length} Past Completed`;
+        countBadge.textContent = upcomingBookings.length ? `${upcomingBookings.length} booked` : "";
       }
 
       const renderBookingCardHtml = (b, isPast = false) => {
@@ -6469,11 +6354,7 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
       };
 
       if (!upcomingBookings.length) {
-        rosterGrid.innerHTML = `
-          <div style="grid-column: 1 / -1; padding: 24px; text-align: center; color: var(--ink-soft); font-family: var(--mono-font); font-size: 12px; background: var(--bone); border-radius: var(--r-sm); border: 1px dashed var(--line);">
-            ✅ No upcoming client bookings recorded from today onwards (${todayKey}). All past bookings are listed in the Past Completed Archive below.
-          </div>
-        `;
+        rosterGrid.innerHTML = `<p class="studio-note" style="padding: 4px 18px 8px;">Nothing booked from today on.</p>`;
       } else {
         rosterGrid.innerHTML = upcomingBookings.map(b => renderBookingCardHtml(b, false)).join("");
       }
@@ -6483,15 +6364,15 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
       if (!pastArchiveSection) {
         pastArchiveSection = document.createElement("div");
         pastArchiveSection.id = "pastBookingsArchiveSec";
-        pastArchiveSection.style.cssText = "margin-top: 36px; border-top: 1px solid var(--line); padding-top: 24px;";
+        pastArchiveSection.style.cssText = "margin-top: 8px; border-top: 1px solid var(--line); padding-top: 8px;";
         rosterGrid.parentNode.appendChild(pastArchiveSection);
       }
 
       if (pastBookings.length) {
         pastArchiveSection.innerHTML = `
           <details style="width: 100%;">
-            <summary style="font-family: 'Archivo', sans-serif; font-size: 16px; font-weight: 700; color: var(--ink-soft); cursor: pointer; padding: 8px 0; user-select: none;">
-              Past shoots &amp; archive (${pastBookings.length})
+            <summary style="color: var(--ink-soft); cursor: pointer; padding: 6px 0; user-select: none;">
+              Past shoots (${pastBookings.length})
             </summary>
             <div class="booking-roster-grid" style="margin-top: 16px;">
               ${pastBookings.map(b => renderBookingCardHtml(b, true)).join("")}
@@ -7102,8 +6983,8 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
       const on = getPackageScheduleKey();
       payBtns.forEach(([b, key]) => {
         if (!b) return;
-        b.style.background = on === key ? "var(--accent)" : "transparent";
-        b.style.color = on === key ? "#fff" : "var(--ink)";
+        b.classList.toggle("is-on", on === key);
+        b.setAttribute("aria-pressed", String(on === key));
       });
     };
     updateAdminPayBtns();
@@ -7127,8 +7008,8 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
       const on = getProductionSchedule().key;
       prodScheduleBtns.forEach(([b, key]) => {
         if (!b) return;
-        b.style.background = on === key ? "var(--accent)" : "transparent";
-        b.style.color = on === key ? "#fff" : "var(--ink)";
+        b.classList.toggle("is-on", on === key);
+        b.setAttribute("aria-pressed", String(on === key));
       });
     };
     updateAdminProdBtns();
@@ -7159,9 +7040,8 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
         window.WPS_DATA.CALENDAR_SETTINGS.testShootLimits = { default: next.default, months: next.months, at: Date.now() };
         markUnpublished("calendar");
         const kept = saveCalendarSettings();
-        if (kept && said) toast(said + " Press Publish now (bottom of the screen) to show it on the site.");
         paint();
-        if (kept && said) say(`✓ ${said} Saved on this computer — press Publish now (bottom of the screen) to show it on the site.`, true);
+        if (kept && said) say(`✓ ${said} Saved on this computer. Press Publish now to show it on the site.`, true);
       };
       const paint = () => {
         const cur = read();
@@ -7170,26 +7050,18 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
         const list = $("#tsLimitMonths");
         if (list) {
           const keys = Object.keys(cur.months).sort();
-          list.innerHTML = keys.length ? keys.map((k) => `<div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
-              <span style="min-width: 150px; font-weight: 700;">${esc(longMonth(k))}</span>
-              <input type="number" class="ts-month-n" data-month="${esc(k)}" min="0" max="99" step="1" value="${cur.months[k]}" style="width: 90px; padding: 6px 8px;" aria-label="Test shoots in ${esc(longMonth(k))}" />
-              <span style="font-size: var(--font-xs); color: var(--ink-soft);">test shoots</span>
-              <button type="button" class="admin-cal-btn ts-month-u" data-month="${esc(k)}" style="font-weight: 800;" aria-label="Update ${esc(longMonth(k))}">Update</button>
-              <button type="button" class="admin-cal-btn ts-month-x" data-month="${esc(k)}" aria-label="Use the usual number for ${esc(longMonth(k))}">Remove</button>
-            </div>`).join("") : `<span style="font-size: var(--font-xs); color: var(--ink-soft);">None — every month uses the number above.</span>`;
+          list.innerHTML = keys.length ? keys.map((k) => `<div class="ts-row">
+              <span>${esc(longMonth(k))}</span>
+              <input type="number" class="ts-month-n" data-month="${esc(k)}" min="0" max="99" step="1" value="${cur.months[k]}" aria-label="Test shoots in ${esc(longMonth(k))}" />
+              <button type="button" class="linkish muted ts-month-x" data-month="${esc(k)}" aria-label="Use the usual number for ${esc(longMonth(k))}">Remove</button>
+            </div>`).join("") : `<p class="studio-note">None yet: every month uses the number above.</p>`;
           const saveRow = (k) => {
             const inp = list.querySelector(`.ts-month-n[data-month="${k}"]`); if (!inp) return;
             const n = num(inp.value), now = read();
             if (n === null) { toast("Type a whole number from 0 to 99 for that month."); say("Not saved yet — use a whole number from 0 to 99.", false); return; }
             now.months[k] = n; write(now, `${longMonth(k)} set to ${n}.`);
           };
-          // An edit waits for Update (or Enter): the button lights up so it is plain that it has not been kept yet.
-          list.querySelectorAll(".ts-month-n").forEach((inp) => {
-            const upd = list.querySelector(`.ts-month-u[data-month="${inp.dataset.month}"]`);
-            inp.addEventListener("input", () => { if (upd) upd.classList.add("primary"); say(`Not saved yet — press Update for ${longMonth(inp.dataset.month)}.`, false); });
-            inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); saveRow(inp.dataset.month); } });
-          });
-          list.querySelectorAll(".ts-month-u").forEach((b) => b.addEventListener("click", () => saveRow(b.dataset.month)));
+          list.querySelectorAll(".ts-month-n").forEach((inp) => inp.addEventListener("change", () => saveRow(inp.dataset.month)));
           list.querySelectorAll(".ts-month-x").forEach((b) => b.addEventListener("click", () => {
             const now = read(); delete now.months[b.dataset.month]; write(now, `${longMonth(b.dataset.month)} goes back to the usual number.`);
           }));
@@ -7198,15 +7070,16 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
         if (ov) {
           const base = new Date(); base.setDate(1);
           const rows = [];
-          for (let i = 0; i < 6; i++) {
+          for (let i = 0; i < 3; i++) {
             const d = new Date(base.getFullYear(), base.getMonth() + i, 1);
             const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
             const used = window.confirmedTestShootsIn(k), sp = window.testShootSpots(k);
-            const what = !sp ? `${used} confirmed · no limit`
+            // A dot per place, filled when taken; the words say the same for a long list or no limit.
+            const what = !sp ? `${used} confirmed`
               : sp.limit === 0 ? `none planned${used ? ` · ${used} added by you` : ""}`
-              : sp.full ? `<strong style="color: #b91c1c;">${used} of ${sp.limit} — full</strong>${used > sp.limit ? ` (${used - sp.limit} over, added by you)` : ""}`
-              : `${used} of ${sp.limit} · ${sp.left} place${sp.left === 1 ? "" : "s"} left`;
-            rows.push(`<div><span style="display: inline-block; min-width: 150px; font-weight: 700;">${esc(longMonth(k))}</span>${what}</div>`);
+              : sp.limit > 8 ? `${used} of ${sp.limit}`
+              : `<span class="ts-dots" role="img" aria-label="${used} of ${sp.limit} places taken">${"●".repeat(Math.min(used, sp.limit))}${"○".repeat(Math.max(0, sp.limit - used))}</span>${used > sp.limit ? ` +${used - sp.limit} by you` : ""}${sp.full ? ` <strong class="ts-full">full</strong>` : ""}`;
+            rows.push(`<div class="ts-row"><span>${esc(d.toLocaleDateString("en-IN", { month: "long" }))}</span><span>${what}</span></div>`);
           }
           ov.innerHTML = rows.join("");
         }
@@ -7214,12 +7087,19 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
       const saveDefault = () => {
         const raw = ($("#tsLimitDefault")?.value || "").trim(), n = num(raw), now = read();
         if (raw !== "" && n === null) { toast("Use a whole number from 0 to 99, or leave it empty for no limit."); say("Not saved yet — use a whole number from 0 to 99, or leave it empty.", false); return; }
-        $("#tsLimitDefaultBtn")?.classList.remove("primary");
+        if (n === now.default) return;
         now.default = n; write(now, n === null ? "No limit on most months." : `Most months: ${n} test shoot${n === 1 ? "" : "s"}.`);
       };
-      $("#tsLimitDefault")?.addEventListener("input", () => { $("#tsLimitDefaultBtn")?.classList.add("primary"); say("Not saved yet — press Update.", false); });
-      $("#tsLimitDefault")?.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); saveDefault(); } });
-      $("#tsLimitDefaultBtn")?.addEventListener("click", saveDefault);
+      // − and +: from "no limit", either one starts at 1.
+      const stepDefault = (by) => {
+        const now = read();
+        const n = now.default === null ? 1 : Math.max(0, Math.min(99, now.default + by));
+        if (n === now.default) return;
+        now.default = n; write(now, `Most months: ${n} test shoot${n === 1 ? "" : "s"}.`);
+      };
+      $("#tsLimitDefault")?.addEventListener("change", saveDefault);
+      $("#tsLimitDown")?.addEventListener("click", () => stepDefault(-1));
+      $("#tsLimitUp")?.addEventListener("click", () => stepDefault(1));
       $("#tsLimitAddBtn")?.addEventListener("click", () => {
         const k = ($("#tsLimitMonthNew")?.value || "").trim(); const n = num($("#tsLimitMonthNewN")?.value ?? "");
         if (!/^\d{4}-\d{2}$/.test(k)) { toast("Pick the month first."); return; }
@@ -7245,8 +7125,86 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
       stampSetting("wps_portfolio_pdf");
       window.renderPdfTypeEditor();
       window.renderPdfBorderEditor();
-      toast("Every line is back to the original. Click Save to publish it.");
+      toast("Every line is back to the original. Press Publish now to use it on the site.");
     });
+
+    /* The four tabs. The one in use is kept in the address (#prices, #booking-page, #studio), so a repaint or a
+       reload comes back to it. */
+    const TAB_KEYS = ["calendar", "prices", "booking-page", "studio"];
+    const showStudioTab = (key) => {
+      TAB_KEYS.forEach((k) => {
+        const pane = document.getElementById(`studioPane_${k}`), btn = document.getElementById(`studioTab_${k}`);
+        if (pane) pane.hidden = k !== key;
+        if (btn) { btn.classList.toggle("is-on", k === key); btn.setAttribute("aria-selected", String(k === key)); }
+      });
+      document.querySelectorAll("[data-studio-only]").forEach((el) => { el.hidden = el.dataset.studioOnly !== key; });
+    };
+    document.querySelectorAll("[data-studio-tab]").forEach((b) => b.addEventListener("click", () => {
+      commitPrices();
+      const key = b.dataset.studioTab;
+      try { history.replaceState(history.state, "", location.pathname + location.search + (key === "calendar" ? "" : `#${key}`)); } catch (e) {}
+      showStudioTab(key);
+    }));
+    const hashKey = location.hash === "#portfolio-pdf" ? "studio" : location.hash.slice(1);
+    showStudioTab(TAB_KEYS.includes(hashKey) ? hashKey : "calendar");
+
+    $("#calKeyAll")?.addEventListener("click", (e) => {
+      const all = $("#calLegendAll"); if (!all) return;
+      all.hidden = !all.hidden;
+      e.currentTarget.setAttribute("aria-expanded", String(!all.hidden));
+      e.currentTarget.textContent = all.hidden ? "All colours" : "Fewer colours";
+    });
+
+    // Promo and invite codes: each list opens under the two cards.
+    const openCodes = (kind, open) => {
+      const body = document.getElementById(`admin${kind}Body`), btn = document.querySelector(`[data-code-open="${kind}"]`);
+      if (body) body.hidden = !open;
+      if (btn) { btn.setAttribute("aria-expanded", String(open)); btn.textContent = open ? "Close" : "Open"; }
+      if (open && body) body.scrollIntoView({ block: "nearest" });
+    };
+    document.querySelectorAll("[data-code-open]").forEach((b) => b.addEventListener("click", () => openCodes(b.dataset.codeOpen, b.getAttribute("aria-expanded") !== "true")));
+    document.querySelectorAll("[data-code-add]").forEach((b) => b.addEventListener("click", () => {
+      openCodes(b.dataset.codeAdd, true);
+      window[`addNewAdmin${b.dataset.codeAdd}Code`]();
+    }));
+
+    // The price table: kept as it is changed.
+    const prices = $("#studio-prices");
+    prices?.addEventListener("change", (e) => { if (e.target.matches("input, textarea")) commitPrices(); });
+    prices?.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("input, textarea")) { e.preventDefault(); e.target.blur(); } });
+    prices?.addEventListener("click", (e) => {
+      const fee = e.target.closest(".pk-seg button");
+      if (fee) {
+        const cell = fee.closest(".pk-studio"), input = cell.querySelector("input");
+        cell.dataset.mode = fee.dataset.fee;
+        cell.querySelectorAll(".pk-seg button").forEach((x) => x.setAttribute("aria-pressed", String(x === fee)));
+        input.disabled = fee.dataset.fee !== "own";
+        if (fee.dataset.fee === "own" && !(Number(input.value) > 0)) input.value = getHomeStudioRate(false);
+        commitPrices();
+        if (fee.dataset.fee === "own") { input.focus(); input.select(); }
+        return;
+      }
+      const act = e.target.closest("[data-pk]");
+      if (act) {
+        commitPrices();
+        act.closest("details").open = false;
+        const row = act.closest(".pk-row"), idx = Number(row.dataset.idx), what = act.dataset.pk;
+        if (what === "link") window.copyPackageBookingLink(getAdminPackages()[idx].price);
+        else if (what === "tfp-link") window.copyTfpBookingLink();
+        else if (what === "up") window.moveAdminPackageRow(idx, -1);
+        else if (what === "down") window.moveAdminPackageRow(idx, 1);
+        else if (what === "delete") window.deleteAdminPackageRow(idx);
+        return;
+      }
+      // One ⋯ menu open at a time.
+      const menu = e.target.closest(".pk-menu");
+      prices.querySelectorAll(".pk-menu[open]").forEach((d) => { if (d !== menu) d.open = false; });
+    });
+    $("#pkAddBtn")?.addEventListener("click", () => { commitPrices(); window.addNewAdminPackageRow(); });
+    $("#pkLiveBtn")?.addEventListener("click", () => window.resetAdminCustomPackages());
+
+    // The Portfolio PDF's price, UPI ID and lettering are kept as they are changed, like everything else here.
+    $("#adminPdfBody")?.addEventListener("change", () => window.saveAdminPortfolioPdfSettings());
 
     // Arriving from the link in a Model Portfolio lightbox: unfold the
     // Portfolio PDF panel and bring it into view.
@@ -9575,7 +9533,6 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
         cb.addEventListener("change", (e) => {
           const item = staged.find((x) => x.id === e.target.dataset.id);
           if (item) item.onHome = e.target.checked;
-          if (typeof window.markUnsavedChanges === "function") window.markUnsavedChanges();
           renderStaged();
         });
       });
