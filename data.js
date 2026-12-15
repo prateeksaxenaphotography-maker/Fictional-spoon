@@ -3282,7 +3282,7 @@ window.WPS_DATA = {
       "id": "mxoxgzqbocm5n6",
       "createdAt": 1797352835555,
       "isTestimonial": false,
-      "title": "Sohit",
+      "title": "Sohit Yahuvanshi",
       "brand": "Personal Project",
       "activity": "Portrait",
       "type": "Test Shoot",
@@ -3472,7 +3472,7 @@ window.WPS_DATA = {
       "showCrewSocials": true,
       "crewShow": {},
       "coverPhotoId": "mxox93ecmlifom",
-      "updatedAt": 1797354010382
+      "updatedAt": 1797354065641
     }
   ],
   "DELETED_IDS": [
@@ -3917,8 +3917,8 @@ window.WPS_DATA = {
     ],
     "paymentScheduleType": "5050",
     "productionScheduleType": "503020",
-    "updatedAt": 1797354037375,
-    "syncedAt": 1797354037375,
+    "updatedAt": 1797354071918,
+    "syncedAt": 1797354071918,
     "testShootLimits": {
       "default": 3,
       "months": {},
@@ -4930,7 +4930,7 @@ window.WPS_DATA = {
         "modelTypes": [
           "Fashion"
         ],
-        "updatedAt": 1797354010382,
+        "updatedAt": 1797354065641,
         "showModelInstagramOnCompCard": false,
         "showModelInstagramOnHome": false,
         "showModelInstagramOnPdf": false,
