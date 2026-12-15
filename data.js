@@ -3313,6 +3313,10 @@ window.WPS_DATA = {
       "modelTypes": [
         "Fashion"
       ],
+      "modelKeys": [
+        "sohit"
+      ],
+      "feedsModelCards": true,
       "showStatsOnCompCard": true,
       "showStatsOnModelPortfolio": true,
       "showTestShootCategory": false,
@@ -3334,8 +3338,8 @@ window.WPS_DATA = {
       "lightingDiagram": null,
       "lightingDiagramVisibility": "private",
       "palette": [
-        "#37230f",
-        "#19100a"
+        "#1d2720",
+        "#0d120e"
       ],
       "photos": [
         {
@@ -3367,13 +3371,15 @@ window.WPS_DATA = {
         {
           "id": "mxox93ecmlifom-3",
           "url": "photos/mxoxgzqbocm5n6/mxox93ecmlifom-3.jpg",
-          "objectPosition": "center",
+          "objectPosition": "47.9% 7.7%",
           "usage": "both",
           "small": "photos/mxoxgzqbocm5n6/mxox93ecmlifom-3@480.jpg",
           "medium": "photos/mxoxgzqbocm5n6/mxox93ecmlifom-3@960.jpg",
           "onHome": true,
-          "homeFocalX": 51.104929686292685,
-          "homeFocalY": 12.9138617942025
+          "homeFocalX": 53.92955668185026,
+          "homeFocalY": 1.3003307859016768,
+          "focalX": 47.90744423771947,
+          "focalY": 7.711554500545326
         },
         {
           "id": "mxox93gi9ci92u-4",
@@ -3449,8 +3455,8 @@ window.WPS_DATA = {
       "showAgencyEmailOnPdf": false,
       "showCrewSocials": true,
       "crewShow": {},
-      "coverPhotoId": "mxox92xhtn2awx",
-      "updatedAt": 1797352835556
+      "coverPhotoId": "mxox93ecmlifom",
+      "updatedAt": 1797352862038
     }
   ],
   "DELETED_IDS": [
@@ -3886,8 +3892,8 @@ window.WPS_DATA = {
     ],
     "paymentScheduleType": "5050",
     "productionScheduleType": "503020",
-    "updatedAt": 1797352870929,
-    "syncedAt": 1797352870929,
+    "updatedAt": 1797352928784,
+    "syncedAt": 1797352928784,
     "testShootLimits": {
       "default": 3,
       "months": {},
