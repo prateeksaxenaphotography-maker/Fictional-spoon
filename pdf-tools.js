@@ -848,7 +848,21 @@
 
      "auto" keeps the colour the drawing code worked out for itself — the cover
      puts these over a photograph, so a fixed colour there could be white on
-     white. Choosing a real colour overrides that everywhere. */
+     white. Choosing a real colour overrides that everywhere, except that near
+     white never replaces the dark type of a page on paper (see below). */
+  // How light a colour is, 0 (black) to 1 (white); null when it is not one this can read.
+  function pdfLuma(color) {
+    const m = String(color || "").trim().toLowerCase();
+    let x, rgb;
+    if ((x = m.match(/^#([0-9a-f]{3})$/))) rgb = x[1].split("").map((h) => parseInt(h + h, 16));
+    else if ((x = m.match(/^#([0-9a-f]{6})/))) rgb = [0, 2, 4].map((i) => parseInt(x[1].slice(i, i + 2), 16));
+    else if ((x = m.match(/^rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)/))) rgb = [+x[1], +x[2], +x[3]];
+    else if (m === "white") rgb = [255, 255, 255];
+    else if (m === "black") rgb = [0, 0, 0];
+    else return null;
+    return (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]) / 255;
+  }
+
   function pdfType(key, base) {
     const cfg = ((typeof getPortfolioPdfSettings === "function" ? getPortfolioPdfSettings() : {}).type || {})[key];
     if (!cfg) return base;
@@ -856,7 +870,13 @@
     const out = { ...base };
     if (fams[cfg.family]) out.family = fams[cfg.family].stack;
     if (cfg.weight) out.weight = cfg.weight;
-    if (cfg.color && cfg.color !== "auto") out.color = cfg.color;
+    if (cfg.color && cfg.color !== "auto") {
+      /* One colour is kept for each kind of type on every page, but the name is white on a full cover (over the
+         photograph) and black on paper. A white choice must not turn type that is black on white paper into white on
+         white: where the page's own colour is dark and the choice is near white, the page's colour stays. */
+      const chosen = pdfLuma(cfg.color), own = pdfLuma(base.color || "#000");
+      out.color = chosen !== null && own !== null && chosen > 0.9 && own < 0.5 ? (base.color || "#000") : cfg.color;
+    }
     if (cfg.size) out.size = cfg.size;
     return out;
   }
@@ -1156,14 +1176,34 @@
     return M + 6;
   }
 
+  // Where a line of this width starts, lined up to the left, centre or right of the page's margins.
+  function pdfAlignedX(align, width) {
+    const { w, margin: M } = PDF_PAGE;
+    return align === "centre" ? (w - width) / 2 : align === "right" ? w - M - width : M;
+  }
+
+  /* The model's name on the pages after the cover. The cover always carries it; once it does, the studio may leave it off
+     the pages (Dec 2026, the owner: "if cover page has the model name then for each page it should be optional"). With no
+     cover, the first page is the only place the name is, so it stays. */
+  const pdfNameOnPages = (spec) => !spec.cover || spec.nameOn !== false;
+
   // The model's name as large as the width allows; returns its baseline.
-  function drawPdfName(page, name, top, maxSize) {
+  function drawPdfName(page, name, top, maxSize, align = "left") {
     const width = PDF_PAGE.w - PDF_PAGE.margin * 2;
     const style = (size) => pdfType("name", { weight: 800, size, family: PDF_DISPLAY, spacing: -0.025 * size, upper: true, color: "#000" });
     let size = maxSize;
     while (size > 5 && page.measure(name, style(size)) > width) size -= 0.25;
-    page.text(page.fit(name, width, style(size)), PDF_PAGE.margin, top + size * 0.74, style(size));
+    const shown = page.fit(name, width, style(size));
+    page.text(shown, pdfAlignedX(align, page.measure(shown, style(size))), top + size * 0.74, style(size));
     return top + size * 0.74;
+  }
+
+  // The width the model-type badges take together, so a row of them can be centred or set to the right.
+  function pdfBadgesWidth(page, shoot) {
+    const types = modelTypesOf(shoot);
+    if (!types.length) return 0;
+    const style = pdfType("role", { weight: 600, size: 2.0, family: PDF_MONO, spacing: 0.3, upper: true });
+    return types.reduce((sum, t) => sum + page.measure(modelTypeLabel(t), style) + 5.6, 0) + (types.length - 1) * 2;
   }
 
   function drawPdfBadges(page, shoot, top, tone = { text: "#333", stroke: "#cfccc6" }) {
@@ -1172,7 +1212,7 @@
     const style = pdfType("role", { weight: 600, size: 2.0, family: PDF_MONO, spacing: 0.3, upper: true, color: tone.text });
     const { ctx, u } = page;
     const h = 4.6;
-    let x = tone.x ?? PDF_PAGE.margin;
+    let x = tone.x ?? (tone.align ? pdfAlignedX(tone.align, pdfBadgesWidth(page, shoot)) : PDF_PAGE.margin);
     types.forEach((t) => {
       const label = modelTypeLabel(t);
       const w = page.measure(label, style) + 5.6;
@@ -1590,8 +1630,11 @@
   // The header, name and model-type badges a first page opens with; returns
   // where the content below them starts.
   function drawPdfTitleBlock(page, spec, mark) {
-    const nameBase = drawPdfName(page, spec.name, drawPdfHeader(page, mark, pdfHeaderLabel(spec, 1), spec) + 5, 12);
-    return drawPdfBadges(page, spec.shoot, nameBase + 3) + 5;
+    const align = spec.nameAlign || "left";
+    const top = drawPdfHeader(page, mark, pdfHeaderLabel(spec, 1), spec) + 5;
+    // Off the pages, the badges keep their place under the header and the name is simply not drawn.
+    const nameBase = pdfNameOnPages(spec) ? drawPdfName(page, spec.name, top, 12, align) : top - 3;
+    return drawPdfBadges(page, spec.shoot, nameBase + 3, { text: "#333", stroke: "#cfccc6", align }) + 5;
   }
 
   // Measurements between hairlines, then contact details and the booking
@@ -1817,9 +1860,12 @@
     const CW = PW - M * 2;
     let y = drawPdfHeader(page, mark, pdfHeaderLabel(spec, pageNo), spec) + 4.5;
     const nameStyle = pdfType("name", { weight: 800, size: 6, family: PDF_DISPLAY, spacing: -0.12, upper: true, color: "#000" });
-    const name = page.fit(spec.name, CW - 30, nameStyle);
-    page.text(name, M, y + 4.4, nameStyle);
-    page.text("Poses", M + page.measure(name, nameStyle) + 3, y + 4.4, PDF_LABEL);
+    // The name and the word "Poses" are one line; it lines up as the name does, and the word stands alone where the name is off.
+    const name = pdfNameOnPages(spec) ? page.fit(spec.name, CW - 30, nameStyle) : "";
+    const nameW = name ? page.measure(name, nameStyle) + 3 : 0;
+    const lineX = pdfAlignedX(spec.nameAlign || "left", nameW + page.measure("Poses", PDF_LABEL));
+    if (name) page.text(name, lineX, y + 4.4, nameStyle);
+    page.text("Poses", lineX + nameW, y + 4.4, PDF_LABEL);
     y += 9;
     const gridH = PH - M - pdfFooterH(spec) - 5 - y;
     if (spec.layout !== "equal") {
@@ -2153,6 +2199,8 @@
       spacing: "medium",   // air between the photographs: none/narrow/medium/wide
       statsAlign: "left",  // the measurements row: left, centre or right
       contactAlign: "left",// the Instagram/email row, answered separately
+      nameOn: true,        // the name at the top of each page; only off where the cover carries it
+      nameAlign: "left",   // where that name sits: left, centre or right
       contactOn: noContactYet(), // contact detail key → shown on this PDF; a new one starts with all off (v620)
       statsOn: {},         // measurement key → shown on this PDF, where the studio overruled the album (v620)
       branding: true,      // the studio's name, mark and foot on every page; the studio may leave it off one PDF (v620)
@@ -2182,7 +2230,7 @@
        new one quietly inherited them — and since v543 the builder opens on
        the latest saved portfolio, a new one always began from it. */
     const FRESH = ["pages", "count", "lead", "cover", "coverId", "coverStyle", "layout", "perPage", "span", "order",
-      "fewerOnTop", "cols", "sheetView", "layouts", "bigAt", "detailsAlign", "spacing", "statsAlign", "contactAlign", "contactOn", "statsOn", "branding",
+      "fewerOnTop", "cols", "sheetView", "layouts", "bigAt", "detailsAlign", "spacing", "statsAlign", "contactAlign", "nameOn", "nameAlign", "contactOn", "statsOn", "branding",
       "tags", "tagPlace", "tagAlign", "filter", "adjust"].reduce((o, k) => { o[k] = JSON.parse(JSON.stringify(state[k])); return o; }, {});
     const cache = new Map();
     let renderToken = 0;
@@ -2380,6 +2428,8 @@
            the studio changed where the contact line sits, pressed Update,
            reopened it and found it back where it was (Sep 25 2026). */
         statsAlign: state.statsAlign, contactAlign: state.contactAlign,
+        // The name on the pages after the cover: whether it prints, and where it lines up.
+        nameOn: state.nameOn !== false, nameAlign: state.nameAlign,
         // Which contact details this PDF shows where it differs from the album (v587).
         contactOn: { ...(state.contactOn || {}) },
         // Which measurements this PDF shows where it differs from the album, and whether it carries the studio's branding (v620).
@@ -2594,6 +2644,9 @@
         detailsAlign: state.detailsAlign,
         statsAlign: state.statsAlign,
         contactAlign: state.contactAlign,
+        // Only the studio chooses these; a visitor's PDF always carries the name at the left.
+        nameOn: admin ? state.nameOn !== false : true,
+        nameAlign: admin ? state.nameAlign : "left",
         contactOn: admin ? { ...(state.contactOn || {}) } : {},
         // Only the studio can answer either; a visitor's PDF is always the album's measurements and the studio's branding.
         statsOn: admin ? { ...(state.statsOn || {}) } : {},
@@ -2700,6 +2753,9 @@
       // setting said, so an old arrangement reopens looking as it did.
       state.statsAlign = okAlign(sp.statsAlign, state.detailsAlign);
       state.contactAlign = okAlign(sp.contactAlign, state.detailsAlign);
+      // Saved before the name could be left off or moved: on, at the left, as it always printed.
+      state.nameOn = sp.nameOn !== false;
+      state.nameAlign = okAlign(sp.nameAlign, "left");
       // Saved before a PDF could answer for itself: the album's switches, as before.
       state.contactOn = sp.contactOn && typeof sp.contactOn === "object" ? { ...sp.contactOn } : {};
       // Saved before a PDF could choose its measurements or its branding: the album's measurements, and the branding every PDF had.
@@ -2766,7 +2822,7 @@
     const store = () => (typeof window.getModelPdfs === "function" ? window.getModelPdfs() : { versions: [], deleted: [] });
     const mine = () => store().versions.filter(isMine);
     let paintSaved = () => {};
-    const LOST_WORDS = { pages: "the number of pages", count: "the photos", picks: "the photos", cleared: "the photos", order: "the order of the photos", lead: "the big photo", cover: "the cover", coverId: "the cover photo", coverStyle: "the cover's look", layout: "the layout", layouts: "the layout", bigAt: "where the big photo sits", cols: "the columns", fewerOnTop: "the short row", detailsAlign: "the alignment", statsAlign: "the measurements' alignment", contactAlign: "the contact line's alignment", contactOn: "which contact details show", tags: "the pose labels", tagPlace: "where the pose labels sit", tagAlign: "how the pose labels line up", perPage: "photos per page", spacing: "the spacing", span: "a photo's width", adjust: "a photo's position or zoom" };
+    const LOST_WORDS = { pages: "the number of pages", count: "the photos", picks: "the photos", cleared: "the photos", order: "the order of the photos", lead: "the big photo", cover: "the cover", coverId: "the cover photo", coverStyle: "the cover's look", layout: "the layout", layouts: "the layout", bigAt: "where the big photo sits", cols: "the columns", fewerOnTop: "the short row", detailsAlign: "the alignment", statsAlign: "the measurements' alignment", contactAlign: "the contact line's alignment", nameOn: "the name on the pages", nameAlign: "where the name sits", contactOn: "which contact details show", tags: "the pose labels", tagPlace: "where the pose labels sit", tagAlign: "how the pose labels line up", perPage: "photos per page", spacing: "the spacing", span: "a photo's width", adjust: "a photo's position or zoom" };
     // What reopening the stored copy would put on screen, against what is on
     // screen now. applySpec replaces every setting it touches with a new value,
     // so a shallow copy of the state puts everything back afterwards.
@@ -3452,6 +3508,22 @@
         btn.setAttribute("aria-checked", String(btn.dataset.detailsAlign === (state.statsAlign || "left"))));
       body.querySelectorAll("#ppContactAlignSeg [data-contact-align]").forEach((btn) =>
         btn.setAttribute("aria-checked", String(btn.dataset.contactAlign === (state.contactAlign || "left"))));
+      body.querySelectorAll("#ppNameAlignSeg [data-name-align]").forEach((btn) =>
+        btn.setAttribute("aria-checked", String(btn.dataset.nameAlign === (state.nameAlign || "left"))));
+    }
+
+    // The name on the pages (Dec 2026): whether it prints once the cover has it, and which side it lines up to.
+    function wireNameControls() {
+      const sw = body.querySelector("#ppNameOn");
+      if (sw) sw.addEventListener("change", () => { state.nameOn = sw.checked; drawPreview(); });
+      const seg = body.querySelector("#ppNameAlignSeg");
+      if (seg) seg.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-name-align]");
+        if (!btn || btn.dataset.nameAlign === state.nameAlign) return;
+        state.nameAlign = btn.dataset.nameAlign;
+        syncDetailsAlign();
+        drawPreview();
+      });
     }
 
     /* The type editor, given a sheet of its own. In the rail it was a table
@@ -3754,6 +3826,21 @@ ${admin ? `
               <button type="button" role="radio" data-tag-align="right" title="Label to the right" aria-label="Label to the right">${iconBtn("alignRight", "Right")}</button>
             </div>
           </section>
+          <!-- The model's name at the top of each page: the cover has it, so the pages may leave it off, and it may
+               line up to either side or the middle (Dec 2026, the owner). -->
+          <section class="pp-group" data-group="name">
+            <h4 class="pp-group-name">Name on the pages</h4>
+            <div data-forsheet="pages" id="ppNameOnWrap">
+              <label class="pp-switch"><input type="checkbox" id="ppNameOn"${state.nameOn !== false ? " checked" : ""}${state.cover ? "" : " disabled"} /><span class="pp-switch-track" aria-hidden="true"></span><span>Name at the top of each page</span></label>
+              <p class="pp-hint" id="ppNameHint">${state.cover ? "The cover has the name already. Off leaves it off the pages after it." : "Add a cover page and the name can be left off the pages: with no cover they are the only place it prints."}</p>
+            </div>
+            <div class="pp-seg" role="radiogroup" aria-label="Where the name lines up" id="ppNameAlignSeg" data-forsheet="pages">
+              <span class="pp-seg-cap" aria-hidden="true">Name</span>
+              <button type="button" role="radio" data-name-align="left" title="Name to the left" aria-label="Name to the left">${iconBtn("alignLeft", "Left")}</button>
+              <button type="button" role="radio" data-name-align="centre" title="Name in the middle" aria-label="Name in the middle">${iconBtn("alignCentre", "Centre")}</button>
+              <button type="button" role="radio" data-name-align="right" title="Name to the right" aria-label="Name to the right">${iconBtn("alignRight", "Right")}</button>
+            </div>
+          </section>
           <!-- The measurements and the contact line, at the foot of page one.
                Two answers, because the studio wanted one centred and the
                other left. -->
@@ -4054,6 +4141,7 @@ ${admin ? `
       wireContactChips();
       wireStatChips();
       wireBrandSwitch();
+      wireNameControls();
       const seg_ContactAlignSeg = body.querySelector("#ppContactAlignSeg");
       if (seg_ContactAlignSeg) seg_ContactAlignSeg.addEventListener("click", (e) => {
         const btn = e.target.closest("[data-contact-align]");

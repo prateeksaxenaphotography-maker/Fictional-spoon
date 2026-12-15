@@ -2073,6 +2073,11 @@ function cleanModelPdfs(state) {
         detailsAlign: ["left", "centre", "right"].includes(sp.detailsAlign) ? sp.detailsAlign : "left",
         ...(["left", "centre", "right"].includes(sp.statsAlign) ? { statsAlign: sp.statsAlign } : {}),
         ...(["left", "centre", "right"].includes(sp.contactAlign) ? { contactAlign: sp.contactAlign } : {}),
+        /* The name on the pages after the cover (Dec 2026): whether it prints, and which side it lines up to. Named here or
+           this normaliser drops them and the studio finds both back where they were on reopening. Absent means on, at the
+           left, as every PDF has had it; off is written only when it is off. */
+        ...(sp.nameOn === false ? { nameOn: false } : {}),
+        ...(["left", "centre", "right"].includes(sp.nameAlign) ? { nameAlign: sp.nameAlign } : {}),
         /* Which contact details this PDF shows where the studio overruled the
            album (v587). Named here or this normaliser drops it, and the studio
            would find the switch back where it was on reopening. Kinds and
@@ -9956,7 +9961,21 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
         const prev = rosterFind(soleKey) || { key: soleKey, name: modelNameFromKey(soleKey), agencyLinks: [], modelTypes: [] };
         const keep = (v, was) => (String(v || "").trim() || was || "");
         const talentVal2 = val("f_talent");
-        const samePerson = modelKeyOf(talentVal2) === soleKey;
+        let samePerson = modelKeyOf(talentVal2) === soleKey;
+        /* A fuller or corrected name for the one model in this album ("Sohit" → "Sohit Yaduvanshi") is a rename, not a
+           different person, and the studio expects the card and the portfolio to follow it (Dec 2026, the owner: "i changed
+           album name and shoot title but it is still not coming on the model comp card and portfolio"). Their card
+           takes its name from their own record, which only the same name used to reach. So when the new name
+           plainly builds on the old one, ask, once, and rename them everywhere; a name that is nothing like it is still
+           taken for a slip and left alone. The key never changes, so shared links keep working. */
+        if (!samePerson) {
+          const typedName = getTalentCleanName(talentVal2).trim(), oldName = String(prev.name || "").trim();
+          const words = (t) => t.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter(Boolean);
+          const a = words(oldName), b = words(typedName);
+          const builds = a.length && b.length && (a.every((w) => b.includes(w)) || b.every((w) => a.includes(w)) || a[0].startsWith(b[0]) || b[0].startsWith(a[0]));
+          if (typedName && oldName && typedName !== oldName && builds
+            && confirm(`${oldName}’s comp card and model portfolio are named “${oldName}”.\n\nChange their name to “${typedName}” everywhere (comp card, model portfolio and PDFs)?\n\nOK changes it. Cancel keeps “${oldName}” on their card.`)) samePerson = true;
+        }
         const agencyCredit2 = val("f_agency");
         const typesNow = modelTypesOf({ modelTypes: readModelTypes() });
         writeModelRecord({

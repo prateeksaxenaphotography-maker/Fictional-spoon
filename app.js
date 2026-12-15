@@ -6313,7 +6313,10 @@ window.resolveContractArchive = function(version) {
       const wanted = new Set([slugify(m[2]), slugify(getTalentCleanName(m[2]))].filter(Boolean));
       const category = m[1] === "portfolio" ? "Model Portfolio" : "Comp Cards";
       const unified = buildCompCardDisplayList((Array.isArray(cardList) ? cardList : list).filter((s) => showsOnModelPage(s, category)), "type", category, compCardContext());
-      const hit = unified.find((a) => wanted.has(nameSlug(a)));
+      const hit = unified.find((a) => wanted.has(nameSlug(a)))
+        // A model renamed ("Sohit" → "Sohit Yaduvanshi") keeps the key they were first saved under, so a link sent
+        // under the old name still opens their card.
+        || unified.find((a) => a.modelKey && wanted.has(a.modelKey));
       if (hit) return hit;
     }
 
