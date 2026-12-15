@@ -1697,6 +1697,8 @@ window.resolveContractArchive = function(version) {
     return CREW_CHOICES.includes(v) ? v : crewDefault(shoot, role);
   };
   const crewShown = (shoot, role) => crewChoice(shoot, role) !== "hidden";
+  // "Other credits" (the Also line) has its own Hidden choice, under "Location & other" on "Where it shows"; it is not a row of people.
+  const otherCreditsShown = (shoot) => !(shoot && shoot.crewShow && shoot.crewShow.credits === "hidden");
   const crewLinkOk = (shoot, role) => {
     const c = crewChoice(shoot, role);
     return (h) => { const kind = (classifySocial(h) || {}).kind; return c === "ig" ? kind === "instagram" : c === "all" ? kind !== "email" : false; };
@@ -2014,6 +2016,8 @@ window.resolveContractArchive = function(version) {
   // a comp card hedging between the two reads as a form, not a card. The
   // studio picks the word per model; "Chest" only stands in until they do.
   const CHEST_LABELS = ["Chest", "Bust"];
+  // T-shirt size (Dec 2026, the owner): picked from a list, never typed, so a card never reads "Medium" on one model and "M" on the next.
+  const SIZE_LABELS = ["XS", "S", "M", "L", "XL", "2XL", "3XL", "4XL", "5XL"];
   /* Models send measurements however they have them — 180 cm, 5'11", "6 Ft",
      39 inch, "38-40" — and the studio wants them shown one way everywhere
      (the owner, Sep 2026). A value is kept as typed, with its unit; this reads
@@ -2084,6 +2088,10 @@ window.resolveContractArchive = function(version) {
     }
     if (!String(local.chestLabel || "").trim() && String(published.chestLabel || "").trim()) {
       local.chestLabel = published.chestLabel;
+    }
+    // T-shirt size: a copy saved before the field existed must not wipe it from the published one.
+    if (!String(local.modelSize || "").trim() && String(published.modelSize || "").trim()) {
+      local.modelSize = published.modelSize;
     }
     // A copy saved before clients existed has no forClient at all; one saved
     // since always has the field, even empty, so a cleared client stays cleared.
@@ -3344,7 +3352,7 @@ window.resolveContractArchive = function(version) {
 
     // Agency Model Stats HUD Card (Album Space #4 Redesign with Smart Fallback)
     let statsHtml = "";
-    const hasStats = shoot.height || shoot.chest || shoot.waist || shoot.hips || shoot.shoes || shoot.modelHair || shoot.modelEyes;
+    const hasStats = shoot.height || shoot.chest || shoot.waist || shoot.hips || shoot.shoes || shoot.modelHair || shoot.modelEyes || shoot.modelSize;
     // One card, one answer: measurements on the page and in this panel follow
     // "Show stats on Comp Cards". "Show stats on Model Portfolio" still
     // decides whether they print inside the portfolio PDF.
@@ -3357,7 +3365,8 @@ window.resolveContractArchive = function(version) {
         ["Hips", statText("hips", shoot.hips)],
         ["Shoes", statText("shoes", shoot.shoes)],
         ["Hair", shoot.modelHair],
-        ["Eyes", shoot.modelEyes]
+        ["Eyes", shoot.modelEyes],
+        ["T-shirt", shoot.modelSize]
       ].filter(([, v]) => v).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`);
       statsHtml = `
         <div class="lb-sidebar-section lb-card lb-stats-card">
@@ -3410,7 +3419,7 @@ window.resolveContractArchive = function(version) {
     }
     [["mentor", "Mentor", { plural: "Mentors" }], ["artDirector", "Art direction"], ["stylist", "Styling"], ["hair", "Hair"], ["mua", "Make-up"], ["videographer", "Video"]]
       .forEach(([role, label, extra]) => { if (shoot[role]) addGroup(label, crewNames(shoot, role), { ...(extra || {}), allow: crewLinkOk(shoot, role) }); });
-    if (shoot.credits && shouldShowField(shoot, "Credits")) addGroup("Also", shoot.credits, { plain: true });
+    if (shoot.credits && shouldShowField(shoot, "Credits") && otherCreditsShown(shoot)) addGroup("Also", shoot.credits, { plain: true });
     // Where it was shot. The studio's own profiles used to ride along on this
     // row, and unlabelled under a location — two rows below the model's name,
     // where the model has handles of their own — they read as the model's or
@@ -3421,7 +3430,7 @@ window.resolveContractArchive = function(version) {
     const studioLinkHtml = (href, platform) =>
       `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer" title="${esc(cfg.studioName || "the studio")} on ${platform}" aria-label="${esc(cfg.studioName || "the studio")} on ${platform} (opens in a new tab)">${platform} ↗</a>`;
     const locBits = [];
-    if (shoot.location && shoot.location !== "—") locBits.push(`<span class="lb-person">${renderCreditLinks(shoot.location, ";", false, crewHandleOk(shoot))}</span>`);
+    if (shoot.location && shoot.location !== "—" && shouldShowField(shoot, "Location")) locBits.push(`<span class="lb-person">${renderCreditLinks(shoot.location, ";", false, crewHandleOk(shoot))}</span>`);
     if (locBits.length) groups.push({ label: "Location", rendered: locBits });
     const studioLinks = [];
     if (cfg.instagram) studioLinks.push(studioLinkHtml(cfg.instagram, "Instagram"));
@@ -4209,7 +4218,7 @@ window.resolveContractArchive = function(version) {
     // getTalentCleanName on the location too: a venue saved as
     // "Tavish Studio (https://www.instagram.com/studiotavish/?hl=en)" printed
     // the whole address, in capitals, on the workshop card (Sep 2026 audit).
-    const meta = [s.brand, s.season, getTalentCleanName(s.location)].filter(v => v && v !== "Personal Project" && v !== "—").join(" · ");
+    const meta = [s.brand, s.season, shouldShowField(s, "Location") ? getTalentCleanName(s.location) : ""].filter(v => v && v !== "Personal Project" && v !== "—").join(" · ");
     const title = getTalentCleanName(s.isCompCard ? s.talent : (s.title || "Untitled"));
     // An album with "Show this album on the site" unticked is on no visitor
     // page; only the studio's own view lists it, so the card says so, or it
@@ -4267,6 +4276,9 @@ window.resolveContractArchive = function(version) {
     let coverPos = cover.objectPosition || "center";
     
     const latestShoot = s.originalShoots ? s.originalShoots[0] : s;
+    // The measurements come from the card itself, which already puts the model's own saved details first and then their newest album
+    // (findStat); reading only the newest album left out anything typed under "their own details", such as the T-shirt size.
+    const cardStats = s.isCompCard ? s : latestShoot;
 
     // Parse multiple Instagram accounts/URLs to clickable links
     let igHtml = "";
@@ -4430,17 +4442,18 @@ window.resolveContractArchive = function(version) {
             `}`;
           })()}
           
-          ${s.isCompCard && (latestShoot.height || latestShoot.chest || latestShoot.waist || latestShoot.hips || latestShoot.shoes || latestShoot.modelHair || latestShoot.modelEyes) && s.showStatsOnCompCard !== false ? `
+          ${s.isCompCard && (cardStats.height || cardStats.chest || cardStats.waist || cardStats.hips || cardStats.shoes || cardStats.modelHair || cardStats.modelEyes || cardStats.modelSize) && s.showStatsOnCompCard !== false ? `
             <div style="margin-top: 14px; border-top: 1px solid var(--line); padding-top: 14px; width: 100%;">
               <p class="eyebrow" style="font-size: var(--font-xs); margin-bottom: 8px; color: var(--ink-soft); letter-spacing: 0.05em; text-align: left;">Model Stats</p>
               <dl class="stats-row">
-                ${latestShoot.height ? `<div class="stats-item"><dt>Height</dt><dd>${esc(statText("height", latestShoot.height))}</dd></div>` : ""}
-                ${latestShoot.chest ? `<div class="stats-item"><dt>${esc(chestLabelOf(latestShoot))}</dt><dd>${esc(statText("chest", latestShoot.chest))}</dd></div>` : ""}
-                ${latestShoot.waist ? `<div class="stats-item"><dt>Waist</dt><dd>${esc(statText("waist", latestShoot.waist))}</dd></div>` : ""}
-                ${latestShoot.hips ? `<div class="stats-item"><dt>Hips</dt><dd>${esc(statText("hips", latestShoot.hips))}</dd></div>` : ""}
-                ${latestShoot.shoes ? `<div class="stats-item"><dt>Shoes</dt><dd>${esc(statText("shoes", latestShoot.shoes))}</dd></div>` : ""}
-                ${latestShoot.modelHair ? `<div class="stats-item"><dt>Hair</dt><dd>${esc(latestShoot.modelHair)}</dd></div>` : ""}
-                ${latestShoot.modelEyes ? `<div class="stats-item"><dt>Eyes</dt><dd>${esc(latestShoot.modelEyes)}</dd></div>` : ""}
+                ${cardStats.height ? `<div class="stats-item"><dt>Height</dt><dd>${esc(statText("height", cardStats.height))}</dd></div>` : ""}
+                ${cardStats.chest ? `<div class="stats-item"><dt>${esc(chestLabelOf(cardStats))}</dt><dd>${esc(statText("chest", cardStats.chest))}</dd></div>` : ""}
+                ${cardStats.waist ? `<div class="stats-item"><dt>Waist</dt><dd>${esc(statText("waist", cardStats.waist))}</dd></div>` : ""}
+                ${cardStats.hips ? `<div class="stats-item"><dt>Hips</dt><dd>${esc(statText("hips", cardStats.hips))}</dd></div>` : ""}
+                ${cardStats.shoes ? `<div class="stats-item"><dt>Shoes</dt><dd>${esc(statText("shoes", cardStats.shoes))}</dd></div>` : ""}
+                ${cardStats.modelHair ? `<div class="stats-item"><dt>Hair</dt><dd>${esc(cardStats.modelHair)}</dd></div>` : ""}
+                ${cardStats.modelEyes ? `<div class="stats-item"><dt>Eyes</dt><dd>${esc(cardStats.modelEyes)}</dd></div>` : ""}
+                ${cardStats.modelSize ? `<div class="stats-item"><dt>T-shirt</dt><dd>${esc(cardStats.modelSize)}</dd></div>` : ""}
               </dl>
             </div>
           ` : ""}
@@ -5968,6 +5981,7 @@ window.resolveContractArchive = function(version) {
           shoes: findStat("shoes"),
           modelHair: findStat("modelHair"),
           modelEyes: findStat("modelEyes"),
+          modelSize: findStat("modelSize"),
           // The model's own record first, then their newest album — so this is
           // their current agency even when older shoots were booked through a
           // different one.
@@ -7247,7 +7261,10 @@ window.resolveContractArchive = function(version) {
             <h1 class="admin-h1 reveal">Tell me about the shoot.</h1>
             <p class="page-sub admin-sub" hidden></p>
           </div>
-          <button type="button" class="btn btn-ghost talk-first-btn" id="talkSubmitBtn">Prefer to talk first?</button>
+          <div class="bk-talk">
+            <button type="button" class="btn btn-ghost talk-first-btn" id="talkSubmitBtn">Prefer to talk first?</button>
+            <span class="bk-talk-hint">Add your name and email below, then press this. Nothing is booked.</span>
+          </div>
         </div>
       </section>
       <section class="section container">
@@ -9873,7 +9890,7 @@ window.resolveContractArchive = function(version) {
     // The studio's testimonials panel is built in admin.js and mounted onto
     // the public page, so it needs the page's own vocabulary for them.
     TESTIMONIAL_KINDS, TESTIMONIAL_LIMITS, getAllTestimonials, starRow, testimonialKindLabel, syncTestimonialsNavLink,
-    $, ACTIVITIES, BRANDS, CHEST_LABELS, CLIENTS, LOOKS, MODEL_TYPES_MAX, MODEL_TYPE_MAXLEN,
+    $, ACTIVITIES, BRANDS, CHEST_LABELS, SIZE_LABELS, CLIENTS, LOOKS, MODEL_TYPES_MAX, MODEL_TYPE_MAXLEN,
     REP_SURFACES, REP_SWITCHES, TYPES, addCalBooking, albumClients, backfillPublishedOnlyFields, mergeAlbumCopies, chestLabelOf, classifySocial,
     cleanIgHandle, createHoldFromContract, esc, escJs, extractPalette, followAlbumText, getCalDateKey, getCalDateStatus,
     getContractEmailStatuses, getLocalContractAudits, getTalentCleanName, igHandleFromCredit, isAdmin, isDecidableHold, isSigImage, kineticH1,

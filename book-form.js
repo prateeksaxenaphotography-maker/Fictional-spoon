@@ -2737,6 +2737,9 @@
       document.head.appendChild(s);
     };
     $("#talkSubmitBtn")?.addEventListener("click", () => {
+      // The button sits at the top, away from the two boxes it needs: say so, so a press on an empty form is not a silent one.
+      const hasName = !!($("#b_name")?.value || "").trim(), hasMail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(($("#b_email")?.value || "").trim());
+      if (!hasName || !hasMail) toast("To talk first, add your name and email in step 1, then press the button again.");
       withTalkFirst(() => window.WPS_TALK_FIRST({ $, esc, setError, clearError, form, panel: successPanel }));
     });
     /* A test shoot in a month that is full: the way out is not a dead end, nor a bare

@@ -1903,6 +1903,7 @@ function cleanModels(state) {
       shoes: str(m.shoes, MODEL_STORE_LIMITS.stat),
       modelHair: str(m.modelHair, MODEL_STORE_LIMITS.stat),
       modelEyes: str(m.modelEyes, MODEL_STORE_LIMITS.stat),
+      modelSize: str(m.modelSize, 8),
       agencyCredit: str(m.agencyCredit, MODEL_STORE_LIMITS.credit),
       agency: str(m.agency, MODEL_STORE_LIMITS.name),
       agencyHandle: str(m.agencyHandle, 120),
@@ -2094,7 +2095,7 @@ function cleanModelPdfs(state) {
           const out = {};
           if (sp.statsOn && typeof sp.statsOn === "object") {
             for (const [k, x] of Object.entries(sp.statsOn).slice(0, 12)) {
-              if (["height", "chest", "waist", "hips", "shoes", "hair", "eyes"].includes(k) && typeof x === "boolean") out[k] = x;
+              if (["height", "chest", "waist", "hips", "shoes", "hair", "eyes", "size"].includes(k) && typeof x === "boolean") out[k] = x;
             }
           }
           return Object.keys(out).length ? { statsOn: out } : {};
@@ -2251,7 +2252,7 @@ window.moveAdminPackageRow = function(index, dir) {
     return;
   }
   const {
-    $, ACTIVITIES, BRANDS, CHEST_LABELS, CLIENTS, LOOKS,
+    $, ACTIVITIES, BRANDS, CHEST_LABELS, SIZE_LABELS, CLIENTS, LOOKS,
     MODEL_TYPES_MAX, MODEL_TYPE_MAXLEN, REP_SURFACES, REP_SWITCHES, TYPES, addCalBooking,
     albumClients, backfillPublishedOnlyFields, mergeAlbumCopies, chestLabelOf, classifySocial, cleanIgHandle, createHoldFromContract,
     esc, escJs, extractPalette, followAlbumText, getCalDateKey, getCalDateStatus,
@@ -3041,7 +3042,7 @@ window.moveAdminPackageRow = function(index, dir) {
          (Sep 2026 audit, P9). This device keeps its own copy. */
       const minorKeys = new Set(((typeof window.getModels === "function" ? window.getModels(remote.models) : { items: [] }).items || [])
         .filter((m) => m && m.under18 === true).map((m) => m.key));
-      const MINOR_STRIP = ["height", "chest", "waist", "hips", "shoes", "modelHair", "modelEyes", "modelEmail"];
+      const MINOR_STRIP = ["height", "chest", "waist", "hips", "shoes", "modelHair", "modelEyes", "modelSize", "modelEmail"];
       const publicOnly = (rec) => {
         if (!rec || typeof rec !== "object") return rec;
         const out = { ...rec };
@@ -7855,7 +7856,10 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
                 <label class="field"><span>Shoes</span><span style="display: flex; gap: 6px;">${shoeSelect('id="f_shoes_sys"', "")}<input id="f_shoes" type="text" placeholder="e.g. 9" style="flex: 1 1 auto; min-width: 0;" /></span></label>
                 <label class="field"><span>Hair color</span><input id="f_model_hair" type="text" placeholder="e.g. Dark Brown" /></label>
               </div>
-              <label class="field"><span>Eye color</span><input id="f_model_eyes" type="text" placeholder="e.g. Green" /></label>
+              <div class="field-row">
+                <label class="field"><span>Eye color</span><input id="f_model_eyes" type="text" placeholder="e.g. Green" /></label>
+                <label class="field"><span>T-shirt size</span><select id="f_model_size"><option value="">Not set</option>${SIZE_LABELS.map((l) => `<option value="${l}">${l}</option>`).join("")}</select></label>
+              </div>
               ${measureUnitsChooser("f_measure_units_album")}
               <p class="field-note" style="margin-top: 12px;">Where measurements show is set under Where it shows.</p>
               </div>
@@ -7980,11 +7984,12 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
                 <!-- One row per other person credited in this album (v636), built by paintPeople. -->
                 <div id="wisPeople"></div>
                 <input id="f_crew_show" type="hidden" value="{}" />
-                <div class="wis-person">
+                <!-- Only on an album that has a location or other credits (paint): nothing to choose otherwise. -->
+                <div class="wis-person" id="wisLocWrap" hidden>
                   <div class="wis-row">
                     <strong>Location &amp; other</strong>
-                    <select id="wisCrew" aria-label="Links for the location and other credits"><option value="names">Names only</option><option value="all">Names + their links</option></select>
-                    <span class="wis-note">Location, "Also" credits, and where the crew above start</span>
+                    <select id="wisCrew" aria-label="What shows about the location and other credits"><option value="hidden">Hidden</option><option value="names">Names only</option><option value="all">Names + their links</option><option value="custom" disabled>Custom — see section 3</option></select>
+                    <span class="wis-note" id="wisLocNote">Location, other credits, and where the crew above start</span>
                   </div>
                   <input id="f_show_crew_socials" type="checkbox" hidden />
                 </div>
@@ -7992,7 +7997,7 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
               <div class="wis-block">
                 <h4 class="wis-h">3 · Also on the album's own page</h4>
                 <div class="wis-opts wis-opts-grid">
-                  <label><input id="f_show_credits" type="checkbox" checked /> <span>"Also" credits line</span></label>
+                  <label><input id="f_show_credits" type="checkbox" checked /> <span>Credits line <small>The people credited on the album page, and the other credits in the photo viewer.</small></span></label>
                   <label><input id="f_show_pdf" type="checkbox" checked /> <span>Attached PDF</span></label>
                   <label><input id="f_show_location" type="checkbox" checked /> <span>Location</span></label>
                   <label><input id="f_show_instagram" type="checkbox" checked /> <span>The album's Instagram (Follow row)</span></label>
@@ -8374,6 +8379,7 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
       ["shoes", "Shoes", "e.g. 8 US / 41 EU"],
       ["modelHair", "Hair colour", "e.g. Dark Brown"],
       ["modelEyes", "Eye colour", "e.g. Green"],
+      ["modelSize", "T-shirt size", ""],
       ["agencyCredit", "Agency", "e.g. Inega Model Management (@inegamodels; inega.com)"],
       ["modelEmail", "Email", "name@example.com"],
     ];
@@ -8391,7 +8397,7 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
             <div class="field" style="margin: 0;"><span>${esc(label)}</span>${heightGroup({ ft: 'data-md="h-ft"', inch: 'data-md="h-in"', cm: 'data-md="h-cm"', unit: 'data-md="h-unit"' }, m.height)}</div>` : UNIT_CHOICES[f] ? `
             <label class="field" style="margin: 0;"><span>${esc(label)}</span><span style="display: flex; gap: 6px;"><input class="model-detail-in" data-f="${esc(f)}" type="text" value="${esc(bareValue(f, m[f]))}" placeholder="${esc(ph)}" style="flex: 1 1 auto; min-width: 0;" />${unitSelect(f, `class="model-detail-unit" data-f="${esc(f)}"`, m[f])}</span></label>` : f === "shoes" ? `
             <label class="field" style="margin: 0;"><span>${esc(label)}</span><span style="display: flex; gap: 6px;">${shoeSelect(`class="model-detail-shoesys"`, m.shoes)}<input class="model-detail-in" data-f="shoes" type="text" value="${esc(splitShoe(m.shoes).size)}" placeholder="e.g. 9" style="flex: 1 1 auto; min-width: 0;" /></span></label>` : `
-            <label class="field" style="margin: 0;"><span>${esc(label)}</span><input class="model-detail-in" data-f="${esc(f)}" type="text" value="${esc(m[f] || "")}" placeholder="${esc(ph)}" /></label>`).join("")}
+            ${f === "modelSize" ? `<label class="field" style="margin: 0;"><span>${esc(label)}</span><select class="model-detail-in" data-f="modelSize"><option value="">Not set</option>${SIZE_LABELS.map((l) => `<option value="${l}"${String(m.modelSize || "").toUpperCase() === l ? " selected" : ""}>${l}</option>`).join("")}</select></label>` : `<label class="field" style="margin: 0;"><span>${esc(label)}</span><input class="model-detail-in" data-f="${esc(f)}" type="text" value="${esc(m[f] || "")}" placeholder="${esc(ph)}" /></label>`}`).join("")}
           <label class="field" style="margin: 0;"><span>Chest or bust — the word their card uses</span>
             <select class="model-detail-in" data-f="chestLabel">${CHEST_LABELS.map((l) => `<option value="${esc(l)}" ${chestLabelOf(m) === l ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
           </label>
@@ -8433,7 +8439,7 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
         talent: vals.talent || name,
         height: vals.height, chest: vals.chest, chestLabel: chestLabelOf({ chestLabel: vals.chestLabel }),
         waist: vals.waist, hips: vals.hips, shoes: vals.shoes,
-        modelHair: vals.modelHair, modelEyes: vals.modelEyes,
+        modelHair: vals.modelHair, modelEyes: vals.modelEyes, modelSize: vals.modelSize || "",
         // Typed as one credit line and stored split, because the card and the
         // PDFs print the agency's name and link its handle separately.
         agencyCredit,
@@ -8688,6 +8694,7 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
         if ($("#f_shoes_sys")) $("#f_shoes_sys").value = splitShoe(editingShoot.shoes).sys;
         $("#f_model_hair").value = editingShoot.modelHair || "";
         $("#f_model_eyes").value = editingShoot.modelEyes || "";
+        if ($("#f_model_size")) $("#f_model_size").value = SIZE_LABELS.includes(String(editingShoot.modelSize || "").toUpperCase()) ? String(editingShoot.modelSize).toUpperCase() : "";
         if ($("#f_agency")) {
           const socials = [cleanIgHandle(editingShoot.agencyHandle) ? "@" + cleanIgHandle(editingShoot.agencyHandle) : "", editingShoot.agencySite || ""].filter(Boolean);
           $("#f_agency").value = editingShoot.agencyCredit || (editingShoot.agency ? editingShoot.agency + (socials.length ? ` (${socials.join("; ")})` : "") : "");
@@ -8872,14 +8879,14 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
       const sumL = $("#fsSummaryLighting");
       if (sumL) sumL.textContent = hasDiagram ? `Diagram attached · ${$("#f_diagram_visibility")?.selectedOptions?.[0]?.textContent || ""}` : "No diagram attached";
 
-      const statsFilled = ["f_height", "f_chest", "f_waist", "f_hips", "f_shoes", "f_model_hair", "f_model_eyes"].filter(id => fieldVal(id)).length;
+      const statsFilled = ["f_height", "f_chest", "f_waist", "f_hips", "f_shoes", "f_model_hair", "f_model_eyes", "f_model_size"].filter(id => fieldVal(id)).length;
       const types = form.querySelectorAll(".model-type-cb:checked").length;
       const isCompish = /Test Shoot|Selective Collaboration/.test(fieldVal("f_type")) || !!($("#f_on_compcards")?.checked || $("#f_on_portfolio")?.checked);
       const sumS = $("#fsSummaryStats");
       if (sumS) {
         const parts = [];
         if (types) parts.push(`${types} model type${types > 1 ? "s" : ""}`);
-        if (statsFilled) parts.push(`${statsFilled} of 7 measurements`);
+        if (statsFilled) parts.push(`${statsFilled} of 8 measurements`);
         sumS.textContent = parts.length ? parts.join(" · ") : (isCompish ? "Comp card — add model type & measurements" : "Only for comp cards — measurements, model type");
       }
 
@@ -9030,6 +9037,32 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
       const choiceOf = (role) => readPick()[role] || startOf(role);
       const setChoice = (role, v) => { const pick = readPick(); if (v === startOf(role)) delete pick[role]; else pick[role] = v; writePick(pick); };
       const peopleHere = () => (CREW_ROLES || []).filter(([role]) => typed(role));
+      /* "Location & other": Hidden, names, or names with their links, for the shoot's location and its Other credits.
+         The location is the Location tick (showLocation). The Other credits are the "credits" entry of crewShow, a choice of
+         their own that is not a row of people. A part counts only when this album has it, so a choice never touches
+         something that is not there, and the row is not shown at all when there is neither (see paint). */
+      const placeHere = () => { const v = (($("#f_location") || {}).value || "").trim(); return !!v && v !== "—"; };
+      const otherHere = () => !!(($("#f_credits") || {}).value || "").trim();
+      const crewRowState = () => {
+        const shown = [];
+        if (placeHere()) shown.push(!!$("#f_show_location")?.checked);
+        if (otherHere()) shown.push(!!$("#f_show_credits")?.checked && readPick().credits !== "hidden");
+        if (shown.length && shown.every((on) => !on)) return "hidden";
+        if (shown.some((on) => !on)) return "custom";
+        return $("#f_show_crew_socials")?.checked ? "all" : "names";
+      };
+      const applyCrewRow = (v) => {
+        if (v === "custom") return;
+        const on = v !== "hidden";
+        if (placeHere()) tick($("#f_show_location"), on);
+        if (otherHere()) {
+          if (on) tick($("#f_show_credits"), true);
+          const pick = readPick();
+          if (on) delete pick.credits; else pick.credits = "hidden";
+          writePick(pick);
+        }
+        if (on) setCrew(v === "all");
+      };
       const paintPeople = () => {
         const host = $("#wisPeople");
         if (!host) return;
@@ -9065,7 +9098,12 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
         if (!m || !a || !c) return;
         m.value = stateOf("model");
         a.value = stateOf("agency");
-        c.value = $("#f_show_crew_socials")?.checked ? "all" : "names";
+        c.value = crewRowState();
+        // Nothing to choose on an album with no location and no other credits: the row is not there.
+        const locWrap = $("#wisLocWrap");
+        if (locWrap) locWrap.hidden = !placeHere() && !otherHere();
+        const locNote = $("#wisLocNote");
+        if (locNote) locNote.textContent = (placeHere() && otherHere() ? "Location and other credits" : placeHere() ? "Location" : "Other credits") + (peopleHere().length ? ", and where the crew above start" : "");
         paintPeople();
         // A brand is not part of the presets: crediting one is its own decision.
         const crewAre = (p) => peopleHere().every(([r]) => r === "client" || choiceOf(r) === p);
@@ -9083,10 +9121,15 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
       };
       $("#wisModel")?.addEventListener("change", (e) => { apply("model", e.target.value); paint(); });
       $("#wisAgency")?.addEventListener("change", (e) => { apply("agency", e.target.value); paint(); });
-      $("#wisCrew")?.addEventListener("change", (e) => { setCrew(e.target.value === "all"); paint(); });
+      $("#wisCrew")?.addEventListener("change", (e) => {
+        if (e.target.value === "hidden" || e.target.value === "names" || e.target.value === "all") applyCrewRow(e.target.value);
+        paint();
+      });
+      // The row follows what is typed under Credits and Shoot details, which are on other tabs.
+      ["f_location", "f_credits"].forEach((id) => $("#" + id)?.addEventListener("input", () => paint()));
       form.querySelectorAll("#repVisibility [data-preset]").forEach((b) => b.addEventListener("click", () => {
         const p = b.dataset.preset;
-        apply("model", p); apply("agency", p); setCrew(p === "all");
+        apply("model", p); apply("agency", p); applyCrewRow(p === "all" ? "all" : "names");
         peopleHere().forEach(([role]) => { if (role !== "client") setChoice(role, p); });
         paint();
       }));
@@ -9157,7 +9200,7 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
         paintCopy();
       });
       // The model can be ticked on another tab; look again when this one opens.
-      if ("MutationObserver" in window) new MutationObserver(paintCopy).observe(form, { attributes: true, attributeFilter: ["data-tab"] });
+      if ("MutationObserver" in window) new MutationObserver(() => { paint(); paintCopy(); }).observe(form, { attributes: true, attributeFilter: ["data-tab"] });
 
       // A new album starts from the choices saved with "Use these for new albums".
       if (!editId) {
@@ -9192,7 +9235,7 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
             stylist: V("f_stylist") || "—", hair: V("f_hair") || "—", mua: V("f_mua") || "—", videographer: V("f_video") || "—",
             mentor: V("f_mentor"), credits: V("f_credits"), talent: V("f_talent"), location: V("f_location"), description: V("f_desc"),
             instagram: V("f_ig"), kavyar: V("f_kavyar"),
-            height: statIn("height"), chest: statIn("chest"), chestLabel: chestLabelOf({ chestLabel: V("f_chest_label") }), waist: statIn("waist"), hips: statIn("hips"), shoes: shoeIn(), modelHair: V("f_model_hair"), modelEyes: V("f_model_eyes"),
+            height: statIn("height"), chest: statIn("chest"), chestLabel: chestLabelOf({ chestLabel: V("f_chest_label") }), waist: statIn("waist"), hips: statIn("hips"), shoes: shoeIn(), modelHair: V("f_model_hair"), modelEyes: V("f_model_eyes"), modelSize: V("f_model_size"),
             agencyCredit: agency, agency: getTalentCleanName(agency), agencyHandle: igHandleFromCredit(agency), agencySite: siteFromCredit(agency), agencyLinks: socialsFromCredit(agency),
             modelEmail: V("f_model_email"), modelTypes: modelTypesOf({ modelTypes: readModelTypes() }),
             ...(picked.length ? { modelKeys: picked, feedsModelCards: C("f_feeds_model_cards", false) } : {}),
@@ -9218,7 +9261,7 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
             if (!keys.includes(m.key)) return m;
             const rec = { ...m, ...flags };
             if (keys.length === 1) {
-              ["height", "chest", "waist", "hips", "shoes", "modelHair", "modelEyes", "modelEmail"].forEach((k) => { if (d[k]) rec[k] = d[k]; });
+              ["height", "chest", "waist", "hips", "shoes", "modelHair", "modelEyes", "modelSize", "modelEmail"].forEach((k) => { if (d[k]) rec[k] = d[k]; });
               rec.chestLabel = d.chestLabel;
               if (d.agencyCredit) Object.assign(rec, { agencyCredit: d.agencyCredit, agency: d.agency, agencyHandle: d.agencyHandle, agencySite: d.agencySite, agencyLinks: d.agencyLinks });
               if (d.modelTypes && d.modelTypes.length) rec.modelTypes = d.modelTypes;
@@ -9259,7 +9302,7 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
           const links = visibleModelLinks(s, "Pdf").map(linkText);
           const email = s.modelEmail && showRep(s, "Email", "Pdf") ? s.modelEmail : "";
           const agency = s.agency && showRep(s, "Agency", "Pdf") ? [s.agency, ...visibleAgencyLinks(s, "Pdf").map(linkText)] : [];
-          const stats = [["Height", statText("height", s.height)], [chestLabelOf(s), statText("chest", s.chest)], ["Waist", statText("waist", s.waist)], ["Hips", statText("hips", s.hips)], ["Shoes", statText("shoes", s.shoes)], ["Hair", s.modelHair], ["Eyes", s.modelEyes]]
+          const stats = [["Height", statText("height", s.height)], [chestLabelOf(s), statText("chest", s.chest)], ["Waist", statText("waist", s.waist)], ["Hips", statText("hips", s.hips)], ["Shoes", statText("shoes", s.shoes)], ["Hair", s.modelHair], ["Eyes", s.modelEyes], ["T-shirt", s.modelSize]]
             .filter(([, v]) => v && String(v).trim()).map(([k, v]) => `${k} ${v}`);
           const name = getTalentCleanName(s.talent || d.title);
           const list = (arr) => (arr.length ? arr.map((x) => `<span class="lb-person">${esc(x)}</span>`).join("") : `<span class="lb-person wis-pv-no">nothing</span>`);
@@ -9929,6 +9972,7 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
           shoes: keep(shoeIn(), prev.shoes),
           modelHair: keep(val("f_model_hair"), prev.modelHair),
           modelEyes: keep(val("f_model_eyes"), prev.modelEyes),
+          modelSize: keep(val("f_model_size"), prev.modelSize),
           agencyCredit: keep(agencyCredit2, prev.agencyCredit),
           agency: agencyCredit2 ? getTalentCleanName(agencyCredit2) : (prev.agency || ""),
           agencyHandle: agencyCredit2 ? igHandleFromCredit(agencyCredit2) : (prev.agencyHandle || ""),
@@ -9968,6 +10012,7 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
         shoes: shoeIn(),
         modelHair: val("f_model_hair"),
         modelEyes: val("f_model_eyes"),
+        modelSize: val("f_model_size"),
         // Per album, because a model changes agencies between shoots; the
         // unified comp card reads the most recent album that names one.
         agencyCredit: val("f_agency"),

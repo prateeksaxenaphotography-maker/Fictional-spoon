@@ -78,7 +78,8 @@
       ["Hips", window.statText("hips", shoot.hips)],
       ["Shoes", window.statText("shoes", shoot.shoes)],
       ["Hair", shoot.modelHair],
-      ["Eyes", shoot.modelEyes]
+      ["Eyes", shoot.modelEyes],
+      ["T-shirt", shoot.modelSize]
     ].filter(([, v]) => v);
     if (!pairs.length) return "";
     return `
@@ -117,6 +118,7 @@
 
   function printCreditsBarHtml(shoot) {
     if (!shoot.credits) return "";
+    if (shoot.crewShow && shoot.crewShow.credits === "hidden") return "";   // "Location & other" set to Hidden
     const creditsItems = shoot.credits.split(",").map(item => {
       const parenRegex = /\(([^)]+)\)/;
       const match = item.match(parenRegex);
@@ -1194,7 +1196,7 @@
     return [
       ["height", "Height", window.statText("height", shoot.height)], ["chest", chestLabelOf(shoot), window.statText("chest", shoot.chest)],
       ["waist", "Waist", window.statText("waist", shoot.waist)], ["hips", "Hips", window.statText("hips", shoot.hips)],
-      ["shoes", "Shoes", window.statText("shoes", shoot.shoes)], ["hair", "Hair", shoot.modelHair], ["eyes", "Eyes", shoot.modelEyes]
+      ["shoes", "Shoes", window.statText("shoes", shoot.shoes)], ["hair", "Hair", shoot.modelHair], ["eyes", "Eyes", shoot.modelEyes], ["size", "T-shirt", shoot.modelSize]
     ].filter(([, , v]) => v && String(v).trim()).map(([key, label, v]) => ({ key, label, value: String(v).trim(), on }));
   }
   // This PDF's answer where it has one, the album's where it doesn't.

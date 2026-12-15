@@ -4682,7 +4682,10 @@ html.theme-dark .cx-live.is-going { color: #7aa7ff; background: rgba(122, 167, 2
 
 /* Talk first (v594): one quiet button under the Contact card. */
 /* The head button goes once the form has been sent, so a second message cannot follow from it. */
-main:has(#bookingForm[hidden]) #talkSubmitBtn { display: none; }
+main:has(#bookingForm[hidden]) #talkSubmitBtn, main:has(#bookingForm[hidden]) .bk-talk { display: none; }
+.bk-talk { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; max-width: 260px; }
+.bk-talk-hint { font-size: 12px; line-height: 1.4; color: var(--ink-soft); text-align: right; }
+@media (max-width: 620px) { .bk-talk { align-items: stretch; max-width: none; width: 100%; } .bk-talk-hint { text-align: center; } }
 .talk-first-btn { height: auto; padding: 10px 20px; font-size: 14px; justify-content: center; text-align: center; }
 #tm_kindOtherWrap[hidden], #tmE_kindOtherWrap[hidden] { display: none; }
 
