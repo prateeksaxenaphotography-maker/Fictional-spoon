@@ -3767,6 +3767,15 @@ window.WPS_DATA = {
           "contractVersion": "Not Required",
           "updatedAt": 1797233276610
         }
+      ],
+      "2026-12-12": [
+        {
+          "id": "shoot-mxoxgzqbocm5n6",
+          "isTentative": false,
+          "status": "confirmed",
+          "type": "Test Shoot",
+          "shootId": "mxoxgzqbocm5n6"
+        }
       ]
     },
     "removedBookingIds": [
@@ -3892,8 +3901,8 @@ window.WPS_DATA = {
     ],
     "paymentScheduleType": "5050",
     "productionScheduleType": "503020",
-    "updatedAt": 1797352928784,
-    "syncedAt": 1797352928784,
+    "updatedAt": 1797353497142,
+    "syncedAt": 1797353497142,
     "testShootLimits": {
       "default": 3,
       "months": {},
@@ -4157,7 +4166,7 @@ window.WPS_DATA = {
     "finishBy": "7:00 PM"
   },
   "MEASURE_UNITS": {
-    "display": "imperial"
+    "display": "metric"
   },
   "HOME_STUDIO_RATE_TFP": 4000,
   "SETTINGS_AT": {
@@ -4170,7 +4179,7 @@ window.WPS_DATA = {
     "HOME_SLIDESHOW": 1791474369889,
     "BOOK_PICTURES": 1795976589483,
     "STUDIO": 0,
-    "MEASURE_UNITS": 1794983078494,
+    "MEASURE_UNITS": 1797353484985,
     "HOME_STUDIO_RATE_TFP": 1797264656299
   },
   "TESTIMONIALS": {
