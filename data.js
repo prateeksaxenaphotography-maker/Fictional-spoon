@@ -3296,14 +3296,14 @@ window.WPS_DATA = {
       "videographer": "—",
       "talent": "Sohit (https://www.instagram.com/sohit7fx/?hl=en)",
       "location": "Pixel Beats studio(https://www.instagram.com/pixelbeatsstudio/?hl=en)",
-      "height": "",
-      "chest": "",
+      "height": "5'10\"",
+      "chest": "38 cm",
       "chestLabel": "Chest",
-      "waist": "",
+      "waist": "36 cm",
       "hips": "",
-      "shoes": "",
-      "modelHair": "",
-      "modelEyes": "",
+      "shoes": "UK 9",
+      "modelHair": "Black",
+      "modelEyes": "Black",
       "agencyCredit": "",
       "agency": "",
       "agencyHandle": "",
@@ -3338,8 +3338,8 @@ window.WPS_DATA = {
       "lightingDiagram": null,
       "lightingDiagramVisibility": "private",
       "palette": [
-        "#1d2720",
-        "#0d120e"
+        "#1c2721",
+        "#0d120f"
       ],
       "photos": [
         {
@@ -3456,7 +3456,7 @@ window.WPS_DATA = {
       "showCrewSocials": true,
       "crewShow": {},
       "coverPhotoId": "mxox93ecmlifom",
-      "updatedAt": 1797352862038
+      "updatedAt": 1797353626396
     }
   ],
   "DELETED_IDS": [
@@ -3901,8 +3901,8 @@ window.WPS_DATA = {
     ],
     "paymentScheduleType": "5050",
     "productionScheduleType": "503020",
-    "updatedAt": 1797353497142,
-    "syncedAt": 1797353497142,
+    "updatedAt": 1797353632384,
+    "syncedAt": 1797353632384,
     "testShootLimits": {
       "default": 3,
       "months": {},
@@ -4897,14 +4897,14 @@ window.WPS_DATA = {
         "key": "sohit",
         "name": "Sohit",
         "talent": "Sohit (https://www.instagram.com/sohit7fx/?hl=en)",
-        "height": "",
-        "chest": "",
+        "height": "5'10\"",
+        "chest": "38 cm",
         "chestLabel": "Chest",
-        "waist": "",
+        "waist": "36 cm",
         "hips": "",
-        "shoes": "",
-        "modelHair": "",
-        "modelEyes": "",
+        "shoes": "UK 9",
+        "modelHair": "Black",
+        "modelEyes": "Black",
         "agencyCredit": "",
         "agency": "",
         "agencyHandle": "",
@@ -4914,7 +4914,7 @@ window.WPS_DATA = {
         "modelTypes": [
           "Fashion"
         ],
-        "updatedAt": 1797352862039,
+        "updatedAt": 1797353626397,
         "showModelInstagramOnCompCard": false,
         "showModelInstagramOnHome": false,
         "showModelInstagramOnPdf": false,
