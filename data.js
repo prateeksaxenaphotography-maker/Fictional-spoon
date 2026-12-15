@@ -3481,7 +3481,7 @@ window.WPS_DATA = {
       "showCrewSocials": true,
       "crewShow": {},
       "coverPhotoId": "mxox93ecmlifom",
-      "updatedAt": 1797355815294
+      "updatedAt": 1797356070601
     }
   ],
   "DELETED_IDS": [
@@ -3926,8 +3926,8 @@ window.WPS_DATA = {
     ],
     "paymentScheduleType": "5050",
     "productionScheduleType": "503020",
-    "updatedAt": 1797355907542,
-    "syncedAt": 1797355907542,
+    "updatedAt": 1797356076374,
+    "syncedAt": 1797356076374,
     "testShootLimits": {
       "default": 3,
       "months": {},
@@ -4106,7 +4106,7 @@ window.WPS_DATA = {
     "upiId": "",
     "type": {
       "name": {
-        "family": "display",
+        "family": "sans",
         "weight": 800,
         "color": "#000000"
       },
@@ -4200,7 +4200,7 @@ window.WPS_DATA = {
     "PACKAGES": 1797264720106,
     "TFP_PACKAGE": 1793989181767,
     "HOME_STUDIO_RATE": 1793989181767,
-    "PORTFOLIO_PDF": 1797354879089,
+    "PORTFOLIO_PDF": 1797355984071,
     "HOME_SLIDESHOW": 1791474369889,
     "BOOK_PICTURES": 1795976589483,
     "STUDIO": 0,
@@ -4951,7 +4951,7 @@ window.WPS_DATA = {
         "modelTypes": [
           "Fashion"
         ],
-        "updatedAt": 1797355833216,
+        "updatedAt": 1797356070602,
         "showModelInstagramOnCompCard": true,
         "showModelInstagramOnHome": true,
         "showModelInstagramOnPdf": true,
