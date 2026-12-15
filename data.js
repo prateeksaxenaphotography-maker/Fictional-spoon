@@ -3926,8 +3926,8 @@ window.WPS_DATA = {
     ],
     "paymentScheduleType": "5050",
     "productionScheduleType": "503020",
-    "updatedAt": 1797355823546,
-    "syncedAt": 1797355823546,
+    "updatedAt": 1797355907542,
+    "syncedAt": 1797355907542,
     "testShootLimits": {
       "default": 3,
       "months": {},
@@ -4931,8 +4931,8 @@ window.WPS_DATA = {
       },
       {
         "key": "sohit",
-        "name": "Sohit",
-        "talent": "Sohit (https://www.instagram.com/sohit7fx/?hl=en)",
+        "name": "Sohit Yaduvanshi",
+        "talent": "Sohit Yaduvanshi (https://www.instagram.com/sohit7fx/?hl=en)",
         "height": "5'10\"",
         "chest": "38 cm",
         "chestLabel": "Chest",
@@ -4951,7 +4951,7 @@ window.WPS_DATA = {
         "modelTypes": [
           "Fashion"
         ],
-        "updatedAt": 1797355815295,
+        "updatedAt": 1797355833216,
         "showModelInstagramOnCompCard": true,
         "showModelInstagramOnHome": true,
         "showModelInstagramOnPdf": true,
