@@ -3401,7 +3401,7 @@ window.WPS_DATA = {
           "id": "mxoy5zr3s3tet8-6",
           "url": "photos/mxoxgzqbocm5n6/mxoy5zr3s3tet8-6.jpg",
           "objectPosition": "center",
-          "usage": "comp",
+          "usage": "both",
           "small": "photos/mxoxgzqbocm5n6/mxoy5zr3s3tet8-6@480.jpg",
           "medium": "photos/mxoxgzqbocm5n6/mxoy5zr3s3tet8-6@960.jpg"
         },
@@ -3409,7 +3409,7 @@ window.WPS_DATA = {
           "id": "mxoy64tim0hi73-7",
           "url": "photos/mxoxgzqbocm5n6/mxoy64tim0hi73-7.jpg",
           "objectPosition": "center",
-          "usage": "comp",
+          "usage": "both",
           "small": "photos/mxoxgzqbocm5n6/mxoy64tim0hi73-7@480.jpg",
           "medium": "photos/mxoxgzqbocm5n6/mxoy64tim0hi73-7@960.jpg"
         }
@@ -3472,7 +3472,7 @@ window.WPS_DATA = {
       "showCrewSocials": true,
       "crewShow": {},
       "coverPhotoId": "mxox93ecmlifom",
-      "updatedAt": 1797354112932
+      "updatedAt": 1797354239159
     }
   ],
   "DELETED_IDS": [
@@ -3917,8 +3917,8 @@ window.WPS_DATA = {
     ],
     "paymentScheduleType": "5050",
     "productionScheduleType": "503020",
-    "updatedAt": 1797354139662,
-    "syncedAt": 1797354139662,
+    "updatedAt": 1797354245028,
+    "syncedAt": 1797354245028,
     "testShootLimits": {
       "default": 3,
       "months": {},
@@ -4930,7 +4930,7 @@ window.WPS_DATA = {
         "modelTypes": [
           "Fashion"
         ],
-        "updatedAt": 1797354112932,
+        "updatedAt": 1797354239159,
         "showModelInstagramOnCompCard": false,
         "showModelInstagramOnHome": false,
         "showModelInstagramOnPdf": false,
