@@ -4972,3 +4972,17 @@ main:has(#bookingForm[hidden]) #talkSubmitBtn, main:has(#bookingForm[hidden]) .b
 .codes-acts { display: flex; flex-shrink: 0; gap: 6px; }
 #adminPromoBody, #adminInviteBody { margin-top: 16px; }
 #adminPromoBody .cx-status, #adminInviteBody .cx-status { margin-top: 6px; }
+
+/* Dec 2026 audit: the links that were still thumb-hostile on a touch screen —
+   the logo (20px tall), the album names in the lists (22px), the small links
+   in running text and the footer (14–15px), and two buttons on the booking
+   page (28 and 38px). Same bargain as the Sep 2026 rules above: a finger-sized
+   tap area, the drawing unchanged. An inline link's padding widens where a tap
+   lands without moving a line, so these need no negative margin. */
+@media (pointer: coarse) {
+  .brand { position: relative; }
+  .brand::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 44px; transform: translateY(-50%); }
+  .noth-work-title a { padding-block: 11px; }                                        /* 22px tall */
+  .noth-work-agency a, .footer-meta a, .field-hint a, .bk-send a { padding-block: 15px; }  /* 14px tall */
+  #b_add_link_btn, .talk-first-btn { min-height: 44px; }
+}

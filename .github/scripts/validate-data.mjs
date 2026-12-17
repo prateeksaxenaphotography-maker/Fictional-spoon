@@ -325,6 +325,19 @@ try {
     if (seen && !(seen.photos || []).length) fail(`album "${s.title || s.id}" would show an empty gallery to visitors`);
   }
 
+  // ── season: the month the album's page and cards print ─────────────────
+  // It is typed by hand, and every album so far has just said "<Month> <Year>"
+  // of its date. "Nover 2026" shipped to the home page for two weeks, and
+  // another album had it blank (Dec 2026 audit). A warning, not a failure:
+  // a season such as "Spring 2027" is allowed to differ on purpose.
+  for (const s of visible) {
+    if (!s.date || !/^\d{4}-\d{2}-\d{2}$/.test(String(s.date))) continue;
+    const want = new Date(s.date + "T00:00:00Z").toLocaleString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+    const have = String(s.season || "").trim();
+    if (!have || have === "—") warn(`album "${s.title || s.id}" has no season — its date says "${want}"`);
+    else if (have !== want && /^[A-Za-z]+ \d{4}$/.test(have)) warn(`album "${s.title || s.id}" says season "${have}" but its date says "${want}" — a typo?`);
+  }
+
   // ── models: the registry albums and photographs point at ─────────────────
   // A tag naming somebody who is not in the list is a photograph that will
   // never reach a card, and a duplicate key is one model with two cards —

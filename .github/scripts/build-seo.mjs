@@ -1177,10 +1177,27 @@ if (liveServices.length) {
 outputs.push(buildLicencePage());
 // /workshop-attended is linked from the menu and the home page, but only the
 // app knew it, so crawlers got a 404 for a page visitors could see (Sep 2026
-// audit, V3). While there is a workshop album to show, it gets a copy of the
-// app shell (noindex, as the app marks it) so the address answers 200.
+// audit, V3). While there is a workshop album to show, the address gets a page
+// of its own (still noindex, as the app marks it). It used to be a copy of
+// the 404 shell, so a link to it previewed as "Page not found" in a message
+// or a chat (Dec 2026 audit). The words below are the ones app.js sets as
+// the tab title and description on this route — keep the two in step.
 if (allShoots.some((s) => s && s.type === "Workshop Attended" && s.isPublic !== false)) {
-  outputs.push({ rel: "workshop-attended/index.html", html: read("404.html") });
+  const workshopDesc = "Photography workshops attended by the nerdyphotographer.in studio in Noida, and the techniques learned at each one.";
+  outputs.push({
+    rel: "workshop-attended/index.html",
+    html: pageFromTemplate({
+      title: `Workshops attended | ${BRAND}`,
+      description: workshopDesc,
+      urlPath: "/workshop-attended/",
+      robots: "noindex, follow",
+      mainHtml: `<div class="prerender">
+    <h1>Workshops attended</h1>
+    <p>${esc(workshopDesc)}</p>
+    ${siteLinksHtml}
+  </div>`
+    })
+  });
 }
 outputs.push(buildLicencePage(PRIVACY, PRIVACY_PATH, `<a href="mailto:prateeksaxenaphotography@gmail.com">prateeksaxenaphotography@gmail.com</a> · <a href="/book/" data-link>Book a shoot</a>`));
 const modelPages = buildModelPages();

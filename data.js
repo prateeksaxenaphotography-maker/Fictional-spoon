@@ -2714,7 +2714,7 @@ window.WPS_DATA = {
       "brand": "Other",
       "activity": "Portrait",
       "type": "Test Shoot",
-      "season": "",
+      "season": "November 2026",
       "photographer": "nerdyphotographer.in",
       "secondaryPhotographers": "",
       "artDirector": "",
@@ -2910,7 +2910,7 @@ window.WPS_DATA = {
       "showAgencyEmailOnPdf": false,
       "showCrewSocials": true,
       "coverPhotoId": "mwlpt93e178f01",
-      "updatedAt": 1795789976443
+      "updatedAt": 1797493170536
     },
     {
       "id": "mx24ohuvlobp67",
@@ -3130,7 +3130,7 @@ window.WPS_DATA = {
       "brand": "Personal Project",
       "activity": "Fashion",
       "type": "Test Shoot",
-      "season": "Nover 2026",
+      "season": "November 2026",
       "photographer": "nerdyphotographer.in",
       "secondaryPhotographers": "",
       "artDirector": "",
@@ -3276,7 +3276,7 @@ window.WPS_DATA = {
       "showCrewSocials": false,
       "crewShow": {},
       "coverPhotoId": "mxf0hqreewz7pm",
-      "updatedAt": 1796753775401
+      "updatedAt": 1797493170536
     },
     {
       "id": "mxoxgzqbocm5n6",

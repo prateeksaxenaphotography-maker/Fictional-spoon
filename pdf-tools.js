@@ -2258,6 +2258,8 @@
       // A name per photo for screen readers: two Full Body shots need telling apart.
       name: !pose.label ? `Untagged photo ${i + 1}` : pose.candidates.length > 1 ? `${pose.label} · photo ${i + 1}` : pose.label
     })));
+    // A visitor hears "Photo 3", not the studio's pose tag.
+    if (!admin) slots.forEach((s, n) => { s.name = `Photo ${n + 1}`; });
     // The picked photos in print order: as the client arranged them, with any
     // they haven't placed after, in pose order. Nothing arranged is pose order.
     const picked = () => {
@@ -2271,7 +2273,9 @@
     const perPage = () => state.perPage.slice(0, state.pages);
     // Whether each page prints its pose labels. A page nobody has answered
     // for prints them, which is what the single switch used to do.
-    const tagsPerPage = () => Array.from({ length: state.pages }, (_, i) => state.tags[i] !== false);
+    // Pose labels are the studio's working tags. A visitor's preview and PDF never print them, whatever
+    // an arrangement they open says (Dec 2026, the studio's call); the studio's own PDFs are unchanged.
+    const tagsPerPage = () => Array.from({ length: state.pages }, (_, i) => admin && state.tags[i] !== false);
     /* Big photo or all the same size, PAGE BY PAGE. The choice in the rail is
        the answer for the whole PDF and stays the only one a client is asked;
        a page can then be told otherwise, because a portfolio often wants its
@@ -3101,10 +3105,10 @@
         </details>
         </div>
         <div class="pp-choose-main">
-        <div class="pp-filters" role="toolbar" aria-label="Show one pose">
+${admin ? `<div class="pp-filters" role="toolbar" aria-label="Show one pose">
           <button type="button" data-filter="all" aria-pressed="true">All</button>
           ${poses.map((p) => `<button type="button" data-filter="${esc(p.angle)}" aria-pressed="false">${esc(p.angle ? SHORT_POSE[p.angle] || p.label : "Other")}<span class="pp-filter-n"></span></button>`).join("")}
-        </div>
+        </div>` : ""}
         <div class="pp-mode" id="ppCoverMode" hidden>
           <span>Tap the photo for your cover</span>
           <button type="button" class="pp-link" id="ppCoverModeCancel">Cancel</button>
@@ -3114,7 +3118,7 @@
             <div class="pp-tile" data-id="${esc(x.id)}" data-angle="${esc(x.angle)}">
               <button type="button" class="pp-tile-pick" aria-pressed="false" aria-label="${esc(x.name)}">
                 <img src="${esc(photoSrc(x.photo.small ? { url: x.photo.small } : x.photo))}" alt="" loading="lazy" style="object-position: ${esc(x.photo.objectPosition || "center")};" />
-                ${x.angle ? `<span class="pp-tile-pose">${esc(SHORT_POSE[x.angle] || x.label)}</span>` : ""}
+                ${admin && x.angle ? `<span class="pp-tile-pose">${esc(SHORT_POSE[x.angle] || x.label)}</span>` : ""}
                 <span class="pp-tile-check" aria-hidden="true"></span>
                 <span class="pp-tile-cover" aria-hidden="true">Cover</span>
               </button>

@@ -3262,7 +3262,7 @@ window.resolveContractArchive = function(version) {
       <div class="lb-sidebar-section lb-card lb-export">
         <span class="lb-h" style="margin: 0;"><span>Portfolio PDF</span>${pdfPrice && (selling || mail) ? `<small>₹${pdfPrice}</small>` : ""}</span>
         ${exportBtn}
-        <p class="lb-note">${selling ? "Pick photos by pose (front, side, back) and download a PDF of 1 to 3 pages to send to casting directors and designers." : `Pick photos by pose (front, side, back) and lay out 1 to 3 pages. Free to download as images, with a watermark. ${mail ? `To buy the PDF without it${pdfPrice ? ` for ₹${pdfPrice}` : ""}, email ${mail}.` : "The PDF without it isn't on sale yet."}`}</p>
+        <p class="lb-note">${selling ? "Pick your photos and download a PDF of 1 to 3 pages to send to casting directors and designers." : `Pick your photos and lay out 1 to 3 pages. Free to download as images, with a watermark. ${mail ? `To buy the PDF without it${pdfPrice ? ` for ₹${pdfPrice}` : ""}, email ${mail}.` : "The PDF without it isn't on sale yet."}`}</p>
       </div>
     `;
   }
@@ -6270,7 +6270,13 @@ window.resolveContractArchive = function(version) {
   const modelPathFor = (album) => {
     const id = String((album && album.id) || "");
     if (!/^(comp-card|portfolio)-/.test(id)) return "";
-    const slug = slugify(getTalentCleanName((album && (album.talent || album.title)) || ""));
+    // The deploy writes each page under the model's KEY, and a key never
+    // changes: Sohit became "Sohit Yaduvanshi" and his page stayed at
+    // /models/sohit/, so a link built from the name asked for a page that does
+    // not exist and the share quietly fell back to the generic card (Dec 2026
+    // audit). Models whose key is their name slug come out the same as before.
+    const key = String((album && album.modelKey) || "");
+    const slug = /^[a-z0-9]+(-[a-z0-9]+)*$/.test(key) ? key : slugify(getTalentCleanName((album && (album.talent || album.title)) || ""));
     return slug ? `/models/${slug}/` : "";
   };
   const ALBUM_PAGE_LIVE = new Map(); // path → Promise<boolean>
@@ -6388,7 +6394,7 @@ window.resolveContractArchive = function(version) {
 
       const getCategoryDescription = (val) => {
         if (val === "Model Portfolio") {
-          return "This portfolio archive displays curated agency-standard portfolios, filtered and tagged by profile angles (Front, Side, Back, 3/4, Close-up).";
+          return "This portfolio archive displays curated, agency-standard portfolios.";
         }
         if (val === "Comp Cards" || val === "Selective Collaboration (TFP)") {
           return "This compcard archive includes photos clicked or produced under nerdyphotographer.in studio or its subsidiaries.";
@@ -8943,8 +8949,15 @@ window.resolveContractArchive = function(version) {
       if (page) { title = page.title || title; desc = page.desc || desc; }
       // The stand-in shown when the real page could not be had is not for indexing.
       else { title = viewServiceFallback(staticPath) ? `What I shoot — ${brand}` : `Page not found — ${brand}`; index = false; }
+    } else if (key === "workshop-attended") {
+      // Named, so a link to it previews as what it is. Same words as the page
+      // the deploy writes for this address (build-seo.mjs), which is noindex too.
+      title = `Workshops attended | ${brand}`;
+      desc = "Photography workshops attended by the nerdyphotographer.in studio in Noida, and the techniques learned at each one.";
+      path = "/workshop-attended/";
+      index = false;
     } else if (key !== "") {
-      // Admin screens, the invitation-only workshop page and the 404.
+      // Admin screens and the 404.
       title = ROUTES[key] ? `${brand} — The Creative Studio` : `Page not found — ${brand}`;
       path = location.pathname;
       index = false;
