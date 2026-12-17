@@ -21,7 +21,7 @@
   --line-dk: rgba(20, 20, 22, 0.06);
 
   /* 10% ACCENT SYSTEM (STRICT CTAS, FOCAL BADGES & HOVERS) */
-  --accent: #D24E1A;      /* Terracotta Clay Accent */
+  --accent: #CC4916;      /* Terracotta Clay Accent. Was #D24E1A: white type on it read 4.33:1, under the 4.5:1 a small label needs (Dec 2026 audit); this is 4.63:1 and a hair deeper. */
   --accent-2: #B23F12;    /* Deep Hover Accent */
   /* Small text in the accent colour: #D24E1A reaches only 3.6–4.0:1 on these
      backgrounds where WCAG asks 4.5:1, so anything below 24px (or 19px bold)
@@ -4985,4 +4985,14 @@ main:has(#bookingForm[hidden]) #talkSubmitBtn, main:has(#bookingForm[hidden]) .b
   .noth-work-title a { padding-block: 11px; }                                        /* 22px tall */
   .noth-work-agency a, .footer-meta a, .field-hint a, .bk-send a { padding-block: 15px; }  /* 14px tall */
   #b_add_link_btn, .talk-first-btn { min-height: 44px; }
+  /* The studio's own screens: the calendar, contracts, upload and portfolio-book
+     buttons were 20-36px tall (a finger wants 44). Same invisible layer. */
+  .admin-cal-btn, .reminder-btn, .sb-btn, .fs-toggle, .linkish { position: relative; }
+  .admin-cal-btn::after, .reminder-btn::after, .sb-btn::after, .fs-toggle::after, .linkish::after {
+    content: ""; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: max(44px, 100%); height: max(44px, 100%);
+  }
+  /* Two disclosure rows (upload "How this works", calendar "Set a different
+     number for one") were 19–22px: a little padding brings them to a finger. */
+  .orig-how summary, .ts-more summary { padding-block: 11px; }
 }

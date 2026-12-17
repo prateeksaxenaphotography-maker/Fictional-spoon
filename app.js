@@ -4271,7 +4271,7 @@ window.resolveContractArchive = function(version) {
       </article>`;
   }
 
-  function fullBleedBlock(s, i) {
+  function fullBleedBlock(s, i, opts = {}) {
     const cover = s.photos.find(p => p.id.split("-")[0] === s.coverPhotoId) || s.photos[0] || { dataUrl: "", objectPosition: "center" };
     let coverPos = cover.objectPosition || "center";
     
@@ -4392,7 +4392,7 @@ window.resolveContractArchive = function(version) {
           `).join("")}
           ${fourthPhoto ? `
             <button class="comp-card-thumb comp-card-more reveal" data-index="3">
-              <img src="${esc(photoSrc(fourthPhoto))}" style="filter: brightness(0.42);" alt="${esc(altFor(s, 4))}" loading="lazy" />
+              <img src="${esc(photoSrc(fourthPhoto))}"${srcsetAttr(fourthPhoto, "(max-width: 620px) 45vw, (max-width: 900px) 21vw, 11vw")}${sizeAttr(fourthPhoto)} style="filter: brightness(0.42);" alt="${esc(altFor(s, 4))}" loading="lazy" />
               ${remainingCount > 1 ? `<div class="comp-card-more-overlay">+${remainingCount} more</div>` : ""}
             </button>
           ` : ""}
@@ -4409,7 +4409,7 @@ window.resolveContractArchive = function(version) {
       <article class="work-block ${i % 2 ? "flip" : ""} reveal" data-shoot="${s.id}" data-talent="${esc(s.talent)}">
         ${s.isCompCard ? `
           <div class="comp-card-header">
-            <h2>${esc(getTalentCleanName(s.talent))}</h2>
+            <h2${opts.pageHasName ? ' aria-hidden="true"' : ""}>${esc(getTalentCleanName(s.talent))}</h2>
             <p class="comp-card-eyebrow">Model portfolio</p>
             ${modelTypeBadgesHtml(s, "margin-top: 10px;")}
           </div>
@@ -4842,7 +4842,7 @@ window.resolveContractArchive = function(version) {
       </section>
       <section class="section container full-bleed">
         ${album.isCompCard
-          ? `<div class="work-list">${fullBleedBlock(album, 0)}</div>`
+          ? `<div class="work-list">${fullBleedBlock(album, 0, { pageHasName: true })}</div>`
           : `<div class="noth-work-list">${nothWorkCard(album, 0)}</div>`}
       </section>`;
   }
@@ -4859,6 +4859,7 @@ window.resolveContractArchive = function(version) {
         </div>
       </section>
       <section class="section container full-bleed">
+        <h2 class="sr-only">Workshop albums</h2>
         <div class="noth-work-list">${list.map(nothWorkCard).join("") || `<p class="page-sub">No workshop albums published yet. Go to <a href="/upload" data-link style="text-decoration:underline; font-weight:600; color:var(--accent-text);">Upload</a> to add one with type 'Workshop Attended'.</p>`}</div>
       </section>
     `;
@@ -6332,7 +6333,29 @@ window.resolveContractArchive = function(version) {
     return wanted ? (list.find((s) => nameSlug(s) === wanted) || null) : null;
   }
 
+  // Only a category the site really has gets a page of its own. Anything else
+  // used to be echoed back as the heading and the tab title — escaped, so not
+  // a script, but a link anyone could word as they liked (Dec 2026 audit).
+  function isKnownCategory(kind, val) {
+    let d = String(val || "");
+    try { d = decodeURIComponent(d); } catch { /* literal */ }
+    d = d.replace(/\+/g, " ");
+    if (kind === "activity") return ACTIVITIES.includes(d) || SHOOTS.some((s) => albumHasActivity(s, d));
+    if (kind === "type") return TYPES.includes(d) || ["Model Portfolio", "Comp Cards", "Selective Collaboration (TFP)", "Test Shoot", "Workshop Attended"].includes(d) || SHOOTS.some((s) => s.type === d);
+    if (kind === "brand") return BRANDS.includes(d) || SHOOTS.some((s) => s.brand === d);
+    return false;
+  }
+
   function viewCategories(kind, val) {
+    if (kind && val && !isKnownCategory(kind, val)) {
+      return `
+        <section class="page-head">
+          <div class="container">
+            <h1 class="kinetic-h1">Nothing here</h1>
+            <p class="page-sub reveal">That category doesn't exist. <a href="/albums/" data-link style="text-decoration: underline;">See every album</a>.</p>
+          </div>
+        </section>`;
+    }
     // Detail: a filtered work list
     if (kind && val) {
       const d = decodeURIComponent(val);
@@ -8889,7 +8912,11 @@ window.resolveContractArchive = function(version) {
     } else if (key === "categories") {
       const kind = parts[1] || params.get("kind");
       const rawVal = parts[2] || params.get("val");
-      if (kind && rawVal) {
+      if (kind && rawVal && !isKnownCategory(kind, rawVal)) {
+        title = `Page not found — ${brand}`;
+        path = "/categories/";
+        index = false;
+      } else if (kind && rawVal) {
         let rawCatName = rawVal;
         try { rawCatName = decodeURIComponent(rawVal); } catch { /* literal */ }
         const catName = rawCatName === "Selective Collaboration (TFP)" ? "Model Portfolio (Comp Cards)" : rawCatName;
@@ -8921,9 +8948,10 @@ window.resolveContractArchive = function(version) {
       // Never indexed itself: a share link is a door to the album's own page,
       // and without an album it is an empty page (Sep 2026 audit, G14). The
       // models' pages are real pages and stay indexable.
+      if (!shared) { title = `Album not found — ${brand}`; desc = `This link doesn't match any published album on ${brand}.`; }
       if (key === "share" || !shared) index = false;
     } else if (key === "studio") {
-      title = `About the Studio | ${brand} – Noida Based Photography Studio`;
+      title = `About the Studio | ${brand}`;
       desc = `Learn about our creative process, vision, philosophy, and tools behind the photography craft. Noida, India.`;
       path = "/studio/";
       index = window.STUDIO_CONFIG?.studioPagePublic !== false;
@@ -9842,7 +9870,7 @@ window.resolveContractArchive = function(version) {
     const footerMeta = document.querySelector(".footer-meta");
     if (footerMeta && !document.getElementById("footerClearCache")) {
       const p = document.createElement("p");
-      p.innerHTML = `<a href="#" id="footerClearCache" title="Clear cached files and reload the latest version" style="font-size: var(--font-xs); opacity: 0.75;">↻ Load fresh version</a>`;
+      p.innerHTML = `<a href="#" id="footerClearCache" title="Clear cached files and reload the latest version" style="font-size: var(--font-xs);">↻ Load fresh version</a>`;
       footerMeta.appendChild(p);
       document.getElementById("footerClearCache")?.addEventListener("click", (e) => {
         e.preventDefault();
@@ -10102,3 +10130,54 @@ if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || wi
 // The menu index spans were removed from index.html; a cached copy of the
 // page can still carry them, so strip any that arrive.
 document.querySelectorAll(".nav-idx").forEach(el => el.remove());
+
+/* The two studio pop-ups that had no way out for a keyboard or a screen reader:
+   the contract Review window and the contract PDF generator. They carried no
+   dialog role, took no focus and ignored Escape (Dec 2026 audit). Only these
+   two are handled here; every other window already closes itself. */
+(() => {
+  const IDS = ["contractArchiveModal", "pdfContractGeneratorModal"];
+  const opener = new Map();   // pop-up → the control that opened it, to give focus back
+  const shown = (m) => !!m && m.isConnected && getComputedStyle(m).display !== "none" && getComputedStyle(m).visibility !== "hidden";
+  const closeButton = (m) => [...m.querySelectorAll("button, [role=button]")].find((b) =>
+    /^(✕|×|x|close|cancel|done|close vault viewer)$/i.test((b.textContent || "").trim()) || /close/i.test(b.getAttribute("aria-label") || ""));
+  const prepare = (m) => {
+    if (m.dataset.dialogReady) return;
+    m.dataset.dialogReady = "1";
+    m.setAttribute("role", "dialog");
+    m.setAttribute("aria-modal", "true");
+    if (!m.getAttribute("aria-label")) {
+      const h = m.querySelector("h1, h2, h3, h4");
+      m.setAttribute("aria-label", (h && h.textContent.trim()) || "Pop-up window");
+    }
+    opener.set(m, document.activeElement);
+    const x = closeButton(m);
+    if (x) { if (!x.getAttribute("aria-label")) x.setAttribute("aria-label", "Close"); try { x.focus({ preventScroll: true }); } catch { /* not focusable yet */ } }
+  };
+  const scan = (root) => {
+    if (!root || root.nodeType !== 1) return;
+    if (IDS.includes(root.id)) prepare(root);
+    if (root.querySelectorAll) IDS.forEach((id) => { const m = root.querySelector("#" + id); if (m) prepare(m); });
+  };
+  const watch = () => {
+    new MutationObserver((records) => {
+      for (const r of records) {
+        r.addedNodes.forEach(scan);
+        r.removedNodes.forEach((n) => {
+          if (n.nodeType !== 1 || !opener.has(n)) return;
+          const back = opener.get(n); opener.delete(n);
+          try { if (back && back.isConnected) back.focus({ preventScroll: true }); } catch { /* gone */ }
+        });
+      }
+    }).observe(document.body, { childList: true, subtree: true });
+    IDS.forEach((id) => scan(document.getElementById(id)));
+  };
+  if (document.body) watch(); else document.addEventListener("DOMContentLoaded", watch, { once: true });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || e.defaultPrevented) return;
+    const top = IDS.map((id) => document.getElementById(id)).filter(shown).pop();
+    if (!top) return;
+    const x = closeButton(top);
+    if (x) { e.preventDefault(); x.click(); }
+  });
+})();

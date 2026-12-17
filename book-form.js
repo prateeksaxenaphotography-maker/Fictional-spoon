@@ -2818,7 +2818,7 @@
         if (st.key < todayKey) return `${label} has already passed`;
         if (st.isCustomBlocked) return `${label} is blocked in the studio's calendar`;
         if ((st.hasWorkshop || st.hasAssisting) && !st.hasConfirmedBooking) return `${label} — the photographer is away that day`;
-        if (st.isBlocked) return `${label} is a ${d.toLocaleDateString("en-IN", { weekday: "long" })} — shoots run on weekends`;
+        if (st.isBlocked) return `${label} is a weekday — shoots run on weekends`;
         return null;
       }).filter(Boolean);
       // A brand's campaign is planned around the brand, weekday or not; the

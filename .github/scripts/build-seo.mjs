@@ -338,6 +338,10 @@ function fitDesc(d, max = 155) {
   if (stop > 80) return cut.slice(0, stop + 1);
   return cut.slice(0, cut.lastIndexOf(" ")).replace(/[,;:—–-]+$/, "") + "…";
 }
+/* The card's size and a line for anyone whose reader describes it (Dec 2026
+   audit: most pages declared neither). Only for the wide crops this build makes
+   and the site's own default card, both 1200 x 630. */
+const ogImageTags = (alt) => `\n  <meta property="og:image:width" content="1200" />\n  <meta property="og:image:height" content="630" />\n  <meta property="og:image:alt" content="${alt}" />`;
 function pageFromTemplate({ title: rawTitle, description: rawDesc, urlPath, ogImage = OG_IMAGE, ogType = "website", jsonLd = [], mainAttrs = "", mainHtml, robots = "" }) {
   const title = fitTitle(rawTitle), description = fitDesc(rawDesc);
   let html = TEMPLATE;
@@ -355,10 +359,9 @@ function pageFromTemplate({ title: rawTitle, description: rawDesc, urlPath, ogIm
   // finished downloading the picture — and an alt line for anyone whose reader
   // describes the card. Only claimed for the wide crops this build makes; a
   // fallback portrait cover is left unmeasured rather than described wrongly.
-  if (/\/photos\/og\//.test(ogImage)) {
-    html = replaceOnce(html, /<meta property="og:image" content="[^"]*" \/>/,
-      (m) => `${m}\n  <meta property="og:image:width" content="1200" />\n  <meta property="og:image:height" content="630" />\n  <meta property="og:image:alt" content="${esc(title)}" />`,
-      "og:image dimensions");
+  html = html.replace(/\s*<meta property="og:image:(?:width|height|alt)" content="[^"]*" \/>/g, "");
+  if (/\/photos\/og\//.test(ogImage) || ogImage === OG_IMAGE) {
+    html = replaceOnce(html, /<meta property="og:image" content="[^"]*" \/>/, (m) => m + ogImageTags(esc(title)), "og:image dimensions");
   }
   html = replaceOnce(html, /<\/head>/, `${robots ? `  <meta name="robots" content="${esc(robots)}" />\n` : ""}${jsonLd.join("")}${HEAD_SNIPPET}</head>`, "</head>");
   html = replaceOnce(html, EMPTY_MAIN, `<main id="view" class="view" tabindex="-1"${mainAttrs}>${mainHtml}</main>`, "empty <main id=\"view\">");
@@ -378,13 +381,17 @@ function shareTagsFromPage(html, rel) {
   if (title) html = replaceOnce(html, /<meta property="og:title" content="[^"]*" \/>/, `<meta property="og:title" content="${title}" />`, `og:title in ${rel}`);
   if (desc) html = replaceOnce(html, /<meta property="og:description" content="[^"]*" \/>/, `<meta property="og:description" content="${desc}" />`, `og:description in ${rel}`);
   if (canon) html = replaceOnce(html, /<meta property="og:url" content="[^"]*" \/>/, `<meta property="og:url" content="${canon}" />`, `og:url in ${rel}`);
+  const card = `<meta property="og:image" content="${OG_IMAGE}" />`;
+  html = html.replace(/\s*<meta property="og:image:(?:width|height|alt)" content="[^"]*" \/>/g, "");
+  if (title && html.includes(card)) html = html.replace(card, (m) => m + ogImageTags(title));
   return html;
 }
 
 function shellWithPrerender(rel, innerHtml) {
   let html = read(rel);
   html = shareTagsFromPage(html, rel);
-  html = replaceOnce(html, /<\/head>/, `${HEAD_SNIPPET}</head>`, `</head> in ${rel}`);
+  const extraLd = (SHELL_LD[rel] || []).map((o) => ldScript(o)).join("");
+  html = replaceOnce(html, /<\/head>/, `${extraLd}${HEAD_SNIPPET}</head>`, `</head> in ${rel}`);
   // A function, not a string: in a replacement STRING "$&", "$'" and "$`" are
   // patterns, and owner-typed text containing one would splice the page apart.
   html = replaceOnce(html, EMPTY_MAIN, (m) => m.replace("></main>", () => `><div class="prerender">${innerHtml}</div></main>`), `empty <main id="view"> in ${rel}`);
@@ -397,6 +404,18 @@ const breadcrumbLd = (trail) => ({
   "@type": "BreadcrumbList",
   itemListElement: trail.map(([name, urlPath], i) => ({ "@type": "ListItem", position: i + 1, name, item: `${ORIGIN}${urlPath}` }))
 });
+
+/* Structured data for the hand-kept pages that had none. The testimonials page
+   gets the page itself and its place in the site — deliberately not Review or
+   AggregateRating markup: a business marking up reviews of itself is something
+   search engines ignore, and can penalise (Dec 2026 audit). */
+const SHELL_LD = {
+  "testimonials/index.html": [
+    breadcrumbLd([["Home", "/"], ["Testimonials", "/testimonials/"]]),
+    { "@context": "https://schema.org", "@type": "WebPage", "@id": `${ORIGIN}/testimonials/#webpage`, url: `${ORIGIN}/testimonials/`,
+      name: "Client Testimonials & Reviews", about: { "@id": `${ORIGIN}/#identity` }, inLanguage: "en-IN" }
+  ]
+};
 
 // `clients` (the pages for a kind of client) adds who the album was shot for,
 // and the data-clients the page's filter buttons read.

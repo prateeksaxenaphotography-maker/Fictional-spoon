@@ -512,7 +512,7 @@ window.WPS_DATA = {
       "hair": "—",
       "mua": "—",
       "videographer": "—",
-      "talent": "Kunaal Raghav (@https://www.instagram.com/kunaal_raghav07/?hl=en)",
+      "talent": "Kunaal Raghav (https://www.instagram.com/kunaal_raghav07/?hl=en)",
       "location": "Noida",
       "height": "6'1\"",
       "chest": "39 in",
@@ -760,7 +760,8 @@ window.WPS_DATA = {
       "showAgencyEmailOnCompCard": false,
       "showAgencyEmailOnHome": false,
       "showAgencyEmailOnPdf": false,
-      "coverPhotoId": "mr5525erdhzei6"
+      "coverPhotoId": "mr5525erdhzei6",
+      "updatedAt": 1797513958473
     },
     {
       "id": "mr8legmk0o8mqz",
@@ -1053,7 +1054,7 @@ window.WPS_DATA = {
       "videographer": "—",
       "talent": "Harshit Maindola",
       "location": "Jaipur",
-      "height": "6'3",
+      "height": "6'3\"",
       "chest": "38-40 cm",
       "waist": "30 cm",
       "hips": "",
@@ -1195,7 +1196,7 @@ window.WPS_DATA = {
       "modelKeys": [
         "harshit-maindola"
       ],
-      "updatedAt": 1797497996960
+      "updatedAt": 1797513958473
     },
     {
       "id": "ms36z1wqm2xkrz",
@@ -1330,7 +1331,7 @@ window.WPS_DATA = {
       "videographer": "—",
       "talent": "Sumitt Verma (https://www.instagram.com/sumitt.verma03/?hl=en)",
       "location": "Noida",
-      "height": "5'10",
+      "height": "5'10\"",
       "chest": "",
       "chestLabel": "Chest",
       "waist": "",
@@ -1511,7 +1512,8 @@ window.WPS_DATA = {
       "coverPhotoId": "msxi7u509ftp4v",
       "modelKeys": [
         "sumitt-verma"
-      ]
+      ],
+      "updatedAt": 1797513958473
     },
     {
       "id": "mt46wftacuy0w7",
@@ -4554,7 +4556,7 @@ window.WPS_DATA = {
         "key": "harshit-maindola",
         "name": "Harshit Maindola",
         "talent": "Harshit Maindola",
-        "height": "6'3",
+        "height": "6'3\"",
         "chest": "38–40 in",
         "chestLabel": "Chest",
         "waist": "30 in",
@@ -4650,7 +4652,7 @@ window.WPS_DATA = {
       {
         "key": "kunaal-raghav",
         "name": "Kunaal Raghav",
-        "talent": "Kunaal Raghav (@https://www.instagram.com/kunaal_raghav07/?hl=en)",
+        "talent": "Kunaal Raghav (https://www.instagram.com/kunaal_raghav07/?hl=en)",
         "height": "6'1\"",
         "chest": "39 in",
         "chestLabel": "Chest",
@@ -5056,7 +5058,7 @@ window.WPS_DATA = {
         "key": "sumitt-verma",
         "name": "Sumitt Verma",
         "talent": "Sumitt Verma (https://www.instagram.com/sumitt.verma03/?hl=en)",
-        "height": "5'10",
+        "height": "5'10\"",
         "chest": "",
         "chestLabel": "Chest",
         "waist": "",
