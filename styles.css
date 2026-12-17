@@ -3539,6 +3539,10 @@ html.theme-dark .pp-save-state.is-live { color: #6ee7b7; }
    ============================================================ */
 .tm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: var(--sp-4); align-items: start; }
 .tm-home-foot { display: flex; flex-wrap: wrap; gap: var(--sp-3); justify-content: center; margin-top: var(--sp-5); }
+/* The short form under the home page's strip. The card is the same one the
+   Testimonials page uses; this only gives it room above it. */
+.tm-home-write { margin-top: 56px; }
+.tm-fullform { margin-top: var(--sp-3); }
 
 .tm-card {
   position: relative; margin: 0; padding: var(--sp-5) var(--sp-4) var(--sp-4);

@@ -4754,8 +4754,10 @@ window.resolveContractArchive = function(version) {
         <div class="tm-grid">${homeT.map(testimonialCard).join("")}</div>
         <div class="tm-home-foot reveal">
           <a href="/testimonials/" data-link class="btn btn-dark">${allT.length > 5 ? `View all ${allT.length} testimonials` : "Read the testimonials"} →</a>
-          <a href="/testimonials#write" data-link class="btn btn-ghost">Write one →</a>
+          <a href="/#tmHomeWrite" data-link class="btn btn-ghost">Write one →</a>
         </div>
+        <!-- The short form: a visitor can write one here without leaving the page. -->
+        <div class="tm-write tm-home-write" id="tmHomeWrite">${testimonialFormCard({ compact: true, level: 3 })}</div>
       </section>
       ` : ''}
 
@@ -6809,14 +6811,29 @@ window.resolveContractArchive = function(version) {
       </section>` : ""}
 
       <section class="section container tm-write" id="write">
+        ${testimonialFormCard({ albums })}
+      </section>
+
+    `;
+  }
+
+  /* The testimonial form, used twice: whole, under the wall on /testimonials,
+     and short, on the home page. The short one leaves off "Which shoot was it?"
+     and the documentation upload; everything else — the fields, the limits, the
+     checks, the send — is the same code, wired by wireTestimonialForm. `level`
+     is the heading size, so the title sits under whatever heading is above it. */
+  function testimonialFormCard({ albums = [], compact = false, level = 2 } = {}) {
+    return `
         <div class="tm-write-card reveal">
           <div class="tm-write-head">
             <p class="eyebrow">Write one</p>
-            <h2>Say how it went</h2>
-            <p class="tm-write-sub">Anyone who has worked with the studio can write a testimonial — models, brands and agencies, people I met at a workshop, anyone the studio has shot with or for. It arrives as an email in the studio's inbox, and goes on this page once the studio puts it up.</p>
+            <h${level}>Say how it went</h${level}>
+            <p class="tm-write-sub">${compact
+              ? "Worked with the studio? A couple of sentences is plenty. It arrives as an email in the studio's inbox, and goes up on the Testimonials page once the studio has read it."
+              : "Anyone who has worked with the studio can write a testimonial — models, brands and agencies, people I met at a workshop, anyone the studio has shot with or for. It arrives as an email in the studio's inbox, and goes on this page once the studio puts it up."}</p>
           </div>
 
-          <form id="tmForm" class="tm-form" novalidate>
+          <form id="tmForm" class="tm-form" data-from="${compact ? "home" : "testimonials"}" novalidate>
             <div class="field-row">
               <label class="field"><span>Your name *</span>
                 <input id="tm_name" type="text" maxlength="${TESTIMONIAL_LIMITS.name}" autocomplete="name" placeholder="The name that appears under your words" required />
@@ -6841,12 +6858,12 @@ window.resolveContractArchive = function(version) {
               <input id="tm_kindOther" type="text" maxlength="${TESTIMONIAL_LIMITS.kindOther}" placeholder="e.g. Stylist, make-up artist, photographer, art director" />
             </label>
 
-            <label class="field"><span>Which shoot was it?</span>
+            ${compact ? "" : `            <label class="field"><span>Which shoot was it?</span>
               <select id="tm_shoot">
                 <option value="">Not listed, or not about one shoot</option>
                 ${albums.map((s) => `<option value="${esc(s.id)}">${esc(s.title || s.talent || s.id)}${s.season ? ` · ${esc(s.season)}` : ""}</option>`).join("")}
               </select>
-            </label>
+            </label>`}
 
             <fieldset class="tm-rate">
               <legend>How was it? <span class="tm-opt">optional</span></legend>
@@ -6866,7 +6883,7 @@ window.resolveContractArchive = function(version) {
             </label>
             <p class="field-hint tm-count"><span id="tm_count">0</span> / ${TESTIMONIAL_LIMITS.quote} characters · at least ${TESTIMONIAL_LIMITS.quoteMin}</p>
 
-            <fieldset class="tm-proof">
+            ${compact ? "" : `            <fieldset class="tm-proof">
               <legend>Anything backing it up? <span class="tm-opt">optional</span></legend>
               <p class="field-hint" style="margin-bottom: 10px;">A PDF or a picture — a letter on your company's paper, an email, a screenshot of a message, an invoice. It helps the studio show the words are real. <strong>The file goes to the studio's inbox (through a form service) and is never put on this website.</strong></p>
               <label class="attachments-dropzone tm-drop" id="tm_drop" for="tm_proof">
@@ -6875,7 +6892,7 @@ window.resolveContractArchive = function(version) {
               </label>
               <input id="tm_proof" type="file" accept="image/*,.pdf,application/pdf" class="sr-only" />
               <div class="attachment-list" id="tm_proof_list"></div>
-            </fieldset>
+            </fieldset>`}
 
             <label class="check-line tm-consent">
               <input type="checkbox" id="tm_consent" required />
@@ -6891,6 +6908,7 @@ window.resolveContractArchive = function(version) {
               <button type="submit" class="btn btn-dark" id="tmSubmit">Send it to the studio →</button>
               <p class="field-hint">Nothing appears here straight away — the studio reads it first, and puts it up.</p>
             </div>
+            ${compact ? `<p class="field-hint tm-fullform">Want to name the shoot, or attach a letter or screenshot? <a href="/testimonials/#write" data-link>Use the full form</a>.</p>` : ""}
           </form>
 
           <div class="tm-done" id="tmDone" hidden aria-live="polite">
@@ -6905,8 +6923,6 @@ window.resolveContractArchive = function(version) {
             <button type="button" class="tm-done-again" id="tmAgain" hidden>Write another</button>
           </div>
         </div>
-      </section>
-
     `;
   }
 
@@ -6962,6 +6978,15 @@ window.resolveContractArchive = function(version) {
       }));
     }
 
+    wireTestimonialForm();
+  }
+
+  /* The form itself: counting, the rating, the file, the checks and the send.
+     Called by the testimonials page and by the home page, each of which holds
+     one #tmForm. The home page's short form has no shoot or file field, and
+     every line below reads those through a lookup that finds nothing rather
+     than failing, so the two share this code unchanged. */
+  function wireTestimonialForm() {
     const form = view.querySelector("#tmForm");
     if (!form) return;
     const $$ = (sel) => view.querySelector(sel);
@@ -7164,7 +7189,7 @@ window.resolveContractArchive = function(version) {
         // them here; this is the second line, in case a bot posts straight to
         // the relay without going through the form at all.
         fd.append("_honey", valOf("#tm_honey"));
-        fd.append("Record Type", "TESTIMONIAL — written through the form on /testimonials");
+        fd.append("Record Type", `TESTIMONIAL — written through the form on ${form.dataset.from === "home" ? "the home page" : "/testimonials"}`);
         fd.append("Name to publish", name);
         fd.append("Credit as", role || "—");
         fd.append("They are", kindLabel);
@@ -8334,6 +8359,7 @@ window.resolveContractArchive = function(version) {
 
   function wireView(key) {
     if (key === "testimonials") wireTestimonials();
+    if (key === "") wireTestimonialForm();   // the short form on the home page
     if (key === "portfolio-book") {
       const root = view.querySelector("#studioBookRoot");
       // The builder borrows the book's storage and limits from admin.js, so
@@ -9627,7 +9653,11 @@ window.resolveContractArchive = function(version) {
         }
       } catch (e) { /* keep the models we already have */ }
       await loadShoots();
-      render();
+      // The new data is in memory either way. Only the repaint is held back
+      // while someone has words in the testimonial form: repainting would
+      // empty it, and a few minutes of writing is not worth a fresher grid.
+      const writing = ["#tm_name", "#tm_email", "#tm_quote"].some((id) => (view.querySelector(id)?.value || "").trim());
+      if (!writing) render();
     } catch { /* offline or unparsable — keep what we have */ }
   }
 
