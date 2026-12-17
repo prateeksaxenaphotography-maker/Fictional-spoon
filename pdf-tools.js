@@ -873,9 +873,12 @@
     if (cfg.color && cfg.color !== "auto") {
       /* One colour is kept for each kind of type on every page, but the name is white on a full cover (over the
          photograph) and black on paper. A white choice must not turn type that is black on white paper into white on
-         white: where the page's own colour is dark and the choice is near white, the page's colour stays. */
+         white: where the page's own colour is dark and the choice is near white, the page's colour stays. The same the
+         other way round (Dec 2026): a black choice, made so the name shows on paper, must not turn the name that sits
+         on the cover photograph (white by default) into black on a dark picture. */
       const chosen = pdfLuma(cfg.color), own = pdfLuma(base.color || "#000");
-      out.color = chosen !== null && own !== null && chosen > 0.9 && own < 0.5 ? (base.color || "#000") : cfg.color;
+      const clash = chosen !== null && own !== null && ((chosen > 0.9 && own < 0.5) || (chosen < 0.2 && own > 0.8));
+      out.color = clash ? (base.color || "#000") : cfg.color;
     }
     if (cfg.size) out.size = cfg.size;
     return out;
@@ -904,6 +907,15 @@
     for (const page of pages) {
       const { ctx, u } = page;
       ctx.save();
+      /* A split cover runs its photograph off three edges of the sheet. The frame, drawn over that, cut a hairline
+         through the picture and left a strip of photo outside it. The photograph sits over the paper, so the frame is
+         kept to the paper: it stops where the photograph starts (Dec 2026). Pages with no such photograph have no
+         `paperRight` and are framed all round, a full-bleed cover included, as before. */
+      if (page.paperRight != null) {
+        ctx.beginPath();
+        ctx.rect(0, 0, u(page.paperRight), u(PDF_PAGE.h));
+        ctx.clip();
+      }
       ctx.strokeStyle = b.color;
       ctx.lineWidth = u(b.width);
       ctx.strokeRect(u(b.inset), u(b.inset), u(PDF_PAGE.w - b.inset * 2), u(PDF_PAGE.h - b.inset * 2));
@@ -1778,6 +1790,7 @@
     const { w: PW, h: PH, margin: M } = PDF_PAGE;
     const photoX = PW * (1 - photoShare);
     drawPdfPhoto(page, img, spec.cover.photo, photoX, 0, PW - photoX, PH, false);
+    page.paperRight = photoX;   // where the page frame stops: see drawPdfBorder
     // A hairline where photo meets paper, for photos shot on white.
     page.ctx.fillStyle = "#e2e0dc";
     page.ctx.fillRect(page.u(photoX), 0, Math.max(1, page.u(0.25)), page.u(PH));
