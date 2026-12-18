@@ -4015,8 +4015,8 @@ window.WPS_DATA = {
     ],
     "paymentScheduleType": "503020",
     "productionScheduleType": "503020",
-    "updatedAt": 1797575222948,
-    "syncedAt": 1797575222948,
+    "updatedAt": 1797579563366,
+    "syncedAt": 1797579563366,
     "testShootLimits": {
       "default": 3,
       "months": {},
@@ -4298,6 +4298,22 @@ window.WPS_DATA = {
   },
   "TESTIMONIALS": {
     "items": [
+      {
+        "id": "mxsofiw8msf59g",
+        "quote": "It was a wonderful experience, and I genuinely enjoyed every moment of the shoot. The entire process felt comfortable, creative, and professional. I got some great pictures, learned a lot about posing and expressing myself in front of the camera, and gained more confidence. Would definitely love to do it again. Highly recommended!!!!",
+        "by": "Sohit Yaduvanshi",
+        "role": "",
+        "kind": "model",
+        "kindOther": "",
+        "rating": 0,
+        "dateLabel": "",
+        "shoot": "Sohit Yaduvanshi",
+        "shootId": "mxoxgzqbocm5n6",
+        "verified": false,
+        "confidential": false,
+        "onHome": false,
+        "updatedAt": 1797579557603
+      },
       {
         "id": "muc7hd842lqnce",
         "quote": "Big thanks to you for this shoot! 🖤📸Your professionalism, creativity and the way you captured these shots were genuinely amazing. Loved how the pictures turned out. Really Appreciate it!🙌",
