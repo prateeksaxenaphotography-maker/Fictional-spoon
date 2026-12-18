@@ -5028,3 +5028,19 @@ main:has(#bookingForm[hidden]) #talkSubmitBtn, main:has(#bookingForm[hidden]) .b
 .bko-std { flex-basis: 100%; font-size: 11px; color: var(--ink-soft); }
 .bko-new { border-top-style: dashed; }
 .bko-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12px; color: var(--ink-soft); }
+
+/* ============================================================
+   § HALF-DAY BOOKINGS (Dec 2026). A half-day booking takes only its half of the date: the picker and the studio's
+   grid show which half is taken (top half = morning) and leave the date open to ask for the other half.
+   ============================================================ */
+.dp-cell.dp-half { font-weight: 800; border: 1px dashed rgba(217, 119, 6, 0.65) !important; cursor: pointer; }
+.dp-cell.dp-half-am { background: linear-gradient(to bottom, rgba(178, 34, 34, 0.2) 0 50%, rgba(16, 185, 129, 0.14) 50% 100%) !important; }
+.dp-cell.dp-half-pm { background: linear-gradient(to bottom, rgba(16, 185, 129, 0.14) 0 50%, rgba(178, 34, 34, 0.2) 50% 100%) !important; }
+.dp-cell.dp-half::after { content: "AM TAKEN"; font-size: 6px; font-weight: 800; letter-spacing: 0.02em; color: #d97706; line-height: 1; margin-top: 1px; }
+.dp-cell.dp-half-pm::after { content: "PM TAKEN"; }
+.dp-cell.dp-half.dp-selected { background: var(--accent) !important; color: #fff !important; border-style: solid !important; }
+.dp-cell.dp-half.dp-selected::after { color: #fff; }
+.admin-calendar-wrap .admin-cal-day.day-half.day-half-am { background: linear-gradient(to bottom, rgba(210, 78, 26, 0.16) 0 50%, var(--surface) 50% 100%) !important; }
+.admin-calendar-wrap .admin-cal-day.day-half.day-half-pm { background: linear-gradient(to bottom, var(--surface) 0 50%, rgba(210, 78, 26, 0.16) 50% 100%) !important; }
+.admin-cal-half { display: block; margin-top: 2px; font-family: var(--mono-font); font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent-text); }
+.dp-legend-dot.dot-half { background: linear-gradient(to bottom, rgba(178, 34, 34, 0.55) 0 50%, rgba(16, 185, 129, 0.5) 50% 100%); border: 1px solid rgba(217, 119, 6, 0.7); }

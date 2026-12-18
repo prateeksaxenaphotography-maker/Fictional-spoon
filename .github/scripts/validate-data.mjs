@@ -1167,6 +1167,24 @@ try {
     // A code's own deliverables line (v588) is shown to the client and named
     // in their signed record: a line of text, as the admin form keeps it.
     if (c.deliverables !== undefined && (typeof c.deliverables !== "string" || c.deliverables.length > 200)) fail(`${name}: deliverables must be a line of text of up to 200 characters`);
+    // What an invite code can fix and what a code can give beyond a discount (Dec 2026). The session is one of the
+    // booking page's three lengths; the free extras are ids from CALENDAR_SETTINGS.bookingOptions.addons. A malformed
+    // one reads as "not set" in the app, which would quietly hand out the extras or the session the studio did not
+    // mean, so it stops the publish; an id that matches no extra on offer only gives nothing, so it is a warning.
+    if (c.session !== undefined) {
+      if (!["full", "halfAm", "halfPm"].includes(c.session)) fail(`${name}: session must be "full", "halfAm" or "halfPm" (${JSON.stringify(c.session)})`);
+      else if (String(name).startsWith("promo")) warn(`${name}: a session only works on an invite code`);
+    }
+    if (c.freeExtras !== undefined) {
+      const ids = c.freeExtras;
+      if (!Array.isArray(ids)) fail(`${name}: freeExtras must be a list of extra-deliverable ids`);
+      else if (ids.length > 12 || ids.some((id) => typeof id !== "string" || !/^[a-z0-9]{3,24}$/i.test(id)) || new Set(ids).size !== ids.length) fail(`${name}: freeExtras must be up to 12 different extra-deliverable ids (3-24 letters or numbers)`);
+      else {
+        const offered = new Set((((D.CALENDAR_SETTINGS || {}).bookingOptions || {}).addons || []).map((a) => a && a.id));
+        const gone = ids.filter((id) => !offered.has(id));
+        if (gone.length) warn(`${name} gives ${gone.join(", ")} free, but the booking page offers no extra with ${gone.length === 1 ? "that id" : "those ids"}, so ${gone.length === 1 ? "it is" : "they are"} not given`);
+      }
+    }
     // The cheap direction — nobody gets a discount they should not — so it is
     // worth saying but not worth holding the whole site back for.
     if (isDay(c.shootFrom) && isDay(c.shootTo) && c.shootTo < c.shootFrom) warn(`${name} allows shoots from ${c.shootFrom} to ${c.shootTo}, which is backwards, so no date would be allowed`);
@@ -1271,6 +1289,9 @@ try {
     for (const b of Array.isArray(list) ? list : []) {
       const key = `${d}::${(b && (b.id || b.name)) || ""}`;
       if (removedB.has(key)) fail(`the booking ${key} is on the calendar AND listed as removed`);
+      // How much of the day a booking takes (a half day holds half the date). Anything else reads as a full day in the
+      // app, so a typo would quietly close a half the studio meant to leave open; fail it instead.
+      if (b && b.part !== undefined && !["am", "pm", "full"].includes(b.part)) fail(`the booking ${key} has a day-part of ${JSON.stringify(b.part)}; it must be "am", "pm" or "full"`);
     }
   }
   // The monthly test-shoot limits (v607). A malformed number reads as "no

@@ -490,6 +490,9 @@ window.getAdminInviteCodes = function() {
       const allowFullMonth = typeof item === 'object' && item.allowFullMonth === true && !!(shootFrom || shootTo);
       // This invite's own deliverables, in place of the test-shoot default (v588).
       const deliverables = typeof item === 'object' ? window.cleanDeliverables(item.deliverables) : "";
+      // The session this invite fixes (full day, or one half) and the extra deliverables it gives free (Dec 2026).
+      const session = typeof item === 'object' ? window.cleanInviteSession(item.session) : "";
+      const freeExtras = typeof item === 'object' ? window.cleanFreeExtras(item.freeExtras) : [];
       if (codeStr && typeof codeStr === 'string' && !seen.has(codeStr.trim().toUpperCase())) {
         const cleanStr = codeStr.trim().toUpperCase();
         seen.add(cleanStr);
@@ -502,7 +505,9 @@ window.getAdminInviteCodes = function() {
           ...(shootFrom ? { shootFrom } : {}),
           ...(shootTo ? { shootTo } : {}),
           ...(allowFullMonth ? { allowFullMonth: true } : {}),
-          ...(deliverables ? { deliverables } : {})
+          ...(deliverables ? { deliverables } : {}),
+          ...(session ? { session } : {}),
+          ...(freeExtras.length ? { freeExtras } : {})
         });
       }
     });
@@ -1235,18 +1240,44 @@ window.getAdminTfpPackage = getAdminTfpPackage;
    promo code applied to it. Contracts V4.1 say the deliverables are the ones
    stated in the booking, and the signed record names this line. */
 window.cleanDeliverables = (v) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, 200) : "");
-window.bookingDeliverables = function ({ tfp = false, invite = null, promo = null, pkg = null } = {}) {
+/* What a code can fix or give beyond the discount (Dec 2026): an invite code can fix the session a test shoot runs
+   (one of the booking page's three lengths), and a promo or invite code can give some of the studio's extra
+   deliverables free, named by their ids in Calendar → Booking page. Whatever is in storage or in a published file only
+   ever comes out as one of these shapes; an id the studio has since deleted is simply not found. */
+window.cleanInviteSession = (v) => (["full", "halfAm", "halfPm"].includes(v) ? v : "");
+window.cleanFreeExtras = (v) => (Array.isArray(v)
+  ? v.filter((id, i, a) => typeof id === "string" && /^[a-z0-9]{3,24}$/i.test(id) && a.indexOf(id) === i).slice(0, BKOPT_LIMITS.addons)
+  : []);
+// The extras this code gives free, as the studio offers them now: [{ id, label, price }].
+window.codeFreeExtras = function(code) {
+  const ids = window.cleanFreeExtras(code && typeof code === "object" ? code.freeExtras : null);
+  if (!ids.length) return [];
+  const offered = bkoptGet().addons;
+  return ids.map((id) => offered.find((a) => a.id === id)).filter(Boolean);
+};
+const RAW_NOT_INCLUDED = /\s*\((No RAW files delivered|RAW files not included)\)\s*$/i;
+window.bookingDeliverables = function ({ tfp = false, invite = null, promo = null, pkg = null, extras = [] } = {}) {
   if (tfp) {
     // An invite code's own line wins; failing that, a promo code's (a test
     // shoot can carry one when it owes a home studio rental); then the default.
+    // Extras the invite gives free are added to whichever line it is, and the
+    // default's "(RAW files not included)" goes if it would contradict them.
+    const free = window.codeFreeExtras(invite).map((a) => a.label);
+    const named = (line, from) => ({
+      line: free.length ? `${line.replace(RAW_NOT_INCLUDED, "")} + ${free.join(" + ")}` : line,
+      from, free
+    });
     const own = invite && typeof invite === "object" ? window.cleanDeliverables(invite.deliverables) : "";
-    if (own) return { line: own, from: "invite" };
+    if (own) return named(own, "invite");
     const promoOwn = promo && typeof promo === "object" ? window.cleanDeliverables(promo.deliverables) : "";
-    return promoOwn ? { line: promoOwn, from: "promo" } : { line: getAdminTfpPackage().specs, from: "default" };
+    return promoOwn ? named(promoOwn, "promo") : named(getAdminTfpPackage().specs, "default");
   }
+  // Extras that hand over RAW files (ticked, or free with the code) take the "no RAW files" note off the line.
+  const rawGiven = (Array.isArray(extras) ? extras : []).some((a) => a && /\braw\b/i.test(a.label || ""));
+  const clean = (line) => (rawGiven ? line.replace(RAW_NOT_INCLUDED, "") : line);
   const own = promo && typeof promo === "object" ? window.cleanDeliverables(promo.deliverables) : "";
-  if (own) return { line: own, from: "promo" };
-  return { line: (pkg && pkg.specs) || "", from: "package" };
+  if (own) return { line: clean(own), from: "promo" };
+  return { line: clean((pkg && pkg.specs) || ""), from: "package" };
 };
 
 /* ============================================================
@@ -5110,6 +5141,14 @@ window.resolveContractArchive = function(version) {
           const [p, l] = fromDevice ? [have.b, b] : [b, have.b];
           const newerPub = (Number(p.updatedAt) || 0) > (Number(l.updatedAt) || 0);
           have.b = newerPub ? { ...l, ...p } : { ...p, ...l };
+          /* The published copy says only which half of the day is taken (`part`); this device knows the session itself,
+             and the session wins when the two are read. So when the published copy is the newer word and says something
+             else, its answer is written back as the session — otherwise an older session here would outvote a change
+             made on another device. The part is then dropped: this device reads the session. */
+          if (l.duration && p.part !== undefined) {
+            if (newerPub && bookingDayPart({ ...l, part: undefined }) !== p.part) have.b.duration = p.part === "am" ? "Half Day (Morning)" : p.part === "pm" ? "Half Day (Afternoon)" : "Full Day";
+            delete have.b.part;
+          }
           // Published as "busy" so clients learn nothing; this device knows it is a meeting.
           if (l.status === "meeting" && have.b.status === "busy") have.b.status = "meeting";
         });
@@ -5359,7 +5398,8 @@ window.resolveContractArchive = function(version) {
             email: audit.clientEmail || "",
             phone: audit.clientPhone || audit.phone || "",
             type: audit.shootType || "Shoot",
-            duration: "Full Day",
+            // The session the client chose (a half day now holds half the date); older records have none and stay a full day.
+            duration: audit.duration || "Full Day",
             isTentative: false,
             status: "confirmed",
             notes: audit.notes || "",
@@ -5411,6 +5451,47 @@ window.resolveContractArchive = function(version) {
   // A meeting or studio visit (v592). The studio's own copy says "meeting";
   // the published one says only "busy", which is all a client is told.
   const isBusyBooking = (b) => b.status === "meeting" || b.status === "busy";
+
+  /* How much of a day an entry takes (Dec 2026, the owner: "make half day hold only half the date"): "am" for a half
+     day booked for the morning, "pm" for the afternoon, "full" for everything else. Only a half day the client or the
+     studio NAMED holds half: "Flexible / Photographer Choice", custom hours, a session left at the studio default, a
+     half day with no side given, and every workshop, assisting day, meeting and entry with no session recorded keep the
+     whole date, because nobody has said which half is free. The studio's copy knows the session ("Half Day Morning
+     (10:30 AM – 2:30 PM)" from the booking form, "Half Day (Afternoon)" from the calendar's own forms); the published
+     copy carries just this answer as `part` (a visitor is told which half is taken, not who booked it), so the session
+     wins where both are present. The words morning/afternoon are what decide it: the hours also contain "AM" and "PM".
+     A test shoot is the exception: it always holds half a day (testShootDayPart, below). */
+  /* A test shoot is a half day whatever it was booked as (Dec 2026, the owner: "test shoots hold half a date"). The studio
+     picks which half, so the morning (its standard window for them) holds the date unless the session says afternoon, or a
+     custom call time is past noon. Only an explicit full day (an invite code can fix one) keeps the whole date. `startTime`
+     ("13:30") is the form's own custom call time; a saved record carries it inside its session wording instead. */
+  function testShootDayPart(b, dur) {
+    if (!dur) return b.part === "am" || b.part === "pm" ? b.part : "full";
+    if (/^full\s*day/i.test(dur)) return "full";
+    let startMin = null;
+    if (/custom/i.test(dur)) {
+      const t = typeof b.startTime === "string" ? b.startTime.match(/^(\d{1,2}):(\d{2})$/) : null;
+      const w = dur.match(/(\d{1,2}):(\d{2})\s*(AM|PM)/i);
+      if (t) startMin = Number(t[1]) * 60 + Number(t[2]);
+      else if (w) startMin = (Number(w[1]) % 12 + (/pm/i.test(w[3]) ? 12 : 0)) * 60 + Number(w[2]);
+    }
+    if (startMin !== null) return startMin >= 12 * 60 ? "pm" : "am";
+    const morning = /morning/i.test(dur), afternoon = /afternoon|evening/i.test(dur);
+    return afternoon && !morning ? "pm" : "am";
+  }
+  function bookingDayPart(b) {
+    if (!b || typeof b !== "object") return "full";
+    if (isWorkshopBooking(b) || isAssistingBooking(b) || isBusyBooking(b)) return "full";
+    const dur = typeof b.duration === "string" ? b.duration.trim() : "";
+    if (isTestShootBooking(b)) return testShootDayPart(b, dur);
+    if (!dur) return b.part === "am" || b.part === "pm" ? b.part : "full";
+    if (/studio default|flexible|custom/i.test(dur) || !/half\s*day/i.test(dur)) return "full";
+    const morning = /morning/i.test(dur), afternoon = /afternoon|evening/i.test(dur);
+    return morning && !afternoon ? "am" : afternoon && !morning ? "pm" : "full";
+  }
+  const dayPartWord = (part) => (part === "am" ? "morning" : part === "pm" ? "afternoon" : "day");
+  window.bookingDayPart = bookingDayPart;
+  window.dayPartWord = dayPartWord;
 
   /* ---- Test shoots per month (v607) -------------------------------------
      The studio says how many test shoots it will do in a month; a client who
@@ -5516,6 +5597,14 @@ window.resolveContractArchive = function(version) {
     const penciled = bookings.filter(isPencil);
     const firm = bookings.filter((b) => !isPencil(b));
     const isBooked = firm.length > 0;
+    /* Which halves of the day the firm entries take. A day with one half-day booking is HALF booked: the other half can
+       still be asked for and is not flagged as already taken. isBooked stays "any firm entry", so everything that asks
+       it keeps its meaning; the picker, the date badge, the studio email and the admin grid ask these as well. */
+    const takenParts = firm.map(bookingDayPart);
+    const takenAm = takenParts.some((p) => p === "am" || p === "full");
+    const takenPm = takenParts.some((p) => p === "pm" || p === "full");
+    const isHalfBooked = isBooked && takenAm !== takenPm;
+    const freePart = isHalfBooked ? (takenAm ? "pm" : "am") : null;
 
     const hasConfirmedBooking = firm.some(b => !isTentativeBooking(b) && !isWorkshopBooking(b) && !isAssistingBooking(b));
     const isTentativeOnly = isBooked && !hasConfirmedBooking && firm.some(b => isTentativeBooking(b));
@@ -5540,6 +5629,10 @@ window.resolveContractArchive = function(version) {
       isCustomBlocked,
       isBlocked,
       isBooked,
+      takenAm,
+      takenPm,
+      isHalfBooked,
+      freePart,
       hasConfirmedBooking,
       isTentativeOnly,
       hasWorkshop,
@@ -5659,7 +5752,12 @@ window.resolveContractArchive = function(version) {
       email: bookingObj.email || "",
       phone: bookingObj.phone || "",
       type: bookingObj.type || "Shoot",
-      duration: bookingObj.duration || "Full Day",
+      // What was typed under "Other", and what the client asked to have delivered beyond the package (v653). Both
+      // were passed in and dropped here, because this object is a list of named fields.
+      typeDetail: bookingObj.typeDetail || "",
+      otherDeliverables: bookingObj.otherDeliverables || "",
+      // A test shoot with no session named is a half day, the morning (Dec 2026); anything else is a full day.
+      duration: bookingObj.duration || (/TFP|Selective Collaboration/i.test(String(bookingObj.type || "")) ? "Half Day (Morning)" : "Full Day"),
       isTentative: bookingObj.isTentative || bookingObj.status === "tentative" || false,
       notes: bookingObj.notes || "",
       location: bookingObj.location || "",
@@ -5844,7 +5942,7 @@ window.resolveContractArchive = function(version) {
       email: details.email || "",
       phone: details.phone || "",
       type: details.type || (/tfp|test/i.test(version) ? "Selective Collaboration (TFP)" : "Client Shoot"),
-      duration: details.duration || "Full Day",
+      duration: details.duration || ((details.type ? /TFP|Selective Collaboration/i.test(details.type) : /tfp|test/i.test(version)) ? "Half Day (Morning)" : "Full Day"),
       location: details.location || "",
       venueByStudio: !!details.venueByStudio,
       isTentative: true,

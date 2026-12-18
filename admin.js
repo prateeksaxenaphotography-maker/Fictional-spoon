@@ -324,6 +324,23 @@ window.setCodeRemovedHere = function(kind, code, removed) {
 };
 
 
+/* The free-extras tick boxes on a code's form (Dec 2026): put to match a code when its form opens, and read back as the
+   list of extra ids when it is saved. Only an extra the studio still offers has a box, so one it has deleted since
+   drops off the code the next time that code is saved. */
+window.fillFreeExtrasBoxes = function(prefix, entry) {
+  const ids = window.cleanFreeExtras(entry && entry.freeExtras);
+  document.querySelectorAll(`input[data-free-extra][id^="${prefix}Free_"]`).forEach((box) => { box.checked = ids.includes(box.dataset.freeExtra); });
+};
+window.readFreeExtrasBoxes = function(prefix) {
+  return window.cleanFreeExtras([...document.querySelectorAll(`input[data-free-extra][id^="${prefix}Free_"]`)].filter((b) => b.checked).map((b) => b.dataset.freeExtra));
+};
+// The ticked extras' names, for the sentence under a form.
+window.freeExtrasBoxNames = function(prefix) {
+  const offered = window.bkoptGet ? window.bkoptGet().addons : [];
+  return window.readFreeExtrasBoxes(prefix).map((id) => (offered.find((a) => a.id === id) || {}).label).filter(Boolean);
+};
+
+
 /* ---- promo CRUD ---- */
 
 window.addNewAdminPromoCode = function() {
@@ -408,6 +425,7 @@ window.openPromoCodeModal = function(codeKey) {
   if (descEl) descEl.value = entry ? (entry.label || "") : "";
   const promoDelivEl = document.getElementById("newPromoDeliverables");
   if (promoDelivEl) promoDelivEl.value = entry ? (entry.deliverables || "") : "";
+  window.fillFreeExtrasBoxes("newPromo", entry);
   // Carry the existing add-on rule into the form; without this, editing a code
   // to fix a typo would quietly demote it to package-only.
   const addonsEl = document.getElementById("newPromoIncludeAddons");
@@ -577,6 +595,8 @@ window.saveNewPromoCodeFromForm = function() {
   const desc = (document.getElementById("newPromoDesc")?.value || "").trim();
   // This code's own deliverables, in place of the package's (v588). Written only when set.
   const deliverables = window.cleanDeliverables(document.getElementById("newPromoDeliverables")?.value);
+  // The extra deliverables this code gives free (Dec 2026). Written only when some are ticked.
+  const freeExtras = window.readFreeExtrasBoxes("newPromo");
   const hsType = document.getElementById("newPromoHomeStudioType")?.value || "none";
 
   if (!fpKey && !/^[A-Z0-9][A-Z0-9_-]{1,23}$/.test(name)) {
@@ -591,8 +611,8 @@ window.saveNewPromoCodeFromForm = function() {
     alert(type === "pct" ? "Percentage must be between 0 and 100." : "Flat discount must be ₹0 or more.");
     return;
   }
-  if (val === 0 && hsType === "none") {
-    alert("This code would do nothing — enter a package discount above 0, or set a Home Studio Rental Discount below.");
+  if (val === 0 && hsType === "none" && !freeExtras.length) {
+    alert("This code would do nothing — enter a package discount above 0, set a Home Studio Rental Discount below, or tick an extra deliverable to give free.");
     return;
   }
   // Read before anything below touches the draft: a refused date must leave
@@ -607,7 +627,7 @@ window.saveNewPromoCodeFromForm = function() {
   const tag = fpKey ? "" : ` (${name})`;
   const label = desc ||
     (val === 0
-      ? `Home Studio Discount Only${tag}`
+      ? `${hsType === "none" ? "Free Extras Only" : "Home Studio Discount Only"}${tag}`
       : (type === "flat" ? `Flat ₹${val.toLocaleString("en-IN")} Off${tag}` : `${val}% Off${tag}`));
   // Per-code choice: does this discount also come off add-ons (the home studio
   // rental), or only the package rate? Off by default, so a rental the studio
@@ -643,9 +663,10 @@ window.saveNewPromoCodeFromForm = function() {
   // already dropped the old code from the draft.
   if (editing && editing !== name) { delete codes[editing]; window.setCodeRemovedHere("promo", editing, true); }
   window.setCodeRemovedHere("promo", name, false);
+  const extraFields = { ...(deliverables ? { deliverables } : {}), ...(freeExtras.length ? { freeExtras } : {}) };
   codes[name] = type === "flat"
-    ? { flat: val, label, includeAddons, homeStudioDiscount, active, ...dateFields, ...(deliverables ? { deliverables } : {}) }
-    : { pct: val, label, includeAddons, homeStudioDiscount, active, ...dateFields, ...(deliverables ? { deliverables } : {}) };
+    ? { flat: val, label, includeAddons, homeStudioDiscount, active, ...dateFields, ...extraFields }
+    : { pct: val, label, includeAddons, homeStudioDiscount, active, ...dateFields, ...extraFields };
   window.adminDraftPromoCodes = { ...codes };
   window._editingPromoKey = null;
 
@@ -812,6 +833,9 @@ window.openInviteCodeModal = function(codeStr) {
   if (locationEl) locationEl.value = existing ? (existing.location || "") : "";
   const inviteDelivEl = document.getElementById("newInviteDeliverables");
   if (inviteDelivEl) inviteDelivEl.value = existing ? (existing.deliverables || "") : "";
+  const inviteSessionEl = document.getElementById("newInviteSession");
+  if (inviteSessionEl) inviteSessionEl.value = existing ? window.cleanInviteSession(existing.session) : "";
+  window.fillFreeExtrasBoxes("newInvite", existing);
   // Blank cost box means complimentary, which is what most invites are.
   const costEl = document.getElementById("newInviteVenueCost");
   if (costEl) costEl.value = (existing && existing.venueCost !== null && existing.venueCost !== undefined) ? String(existing.venueCost) : "";
@@ -881,7 +905,9 @@ window.paintPromoFormSummary = function() {
     : hs === "pct" && hv ? `${Number(hv)}% off the home studio rental`
     : hs === "fixed" && hv !== "" ? `the home studio rental at ${codeFormInr(hv)}`
     : "";
-  const gets = [pkg, rent].filter(Boolean).join(" and ");
+  const freeNames = window.freeExtrasBoxNames("newPromo");
+  const free = freeNames.length ? `${freeNames.join(" and ")} free` : "";
+  const gets = [pkg, rent, free].filter(Boolean).join(" and ");
   const dl = codeFormVal("newPromoDeliverables");
   const on = document.getElementById("newPromoActive")?.checked !== false;
   el.innerHTML = `Clients who type <b>${codeFormEsc(codeFormName("newPromoName", "this code"))}</b> get ${gets ? codeFormEsc(gets) : "nothing off yet"}${dl ? `, with ${codeFormEsc(dl)} as their deliverables` : ""}. ${codeFormEsc(codeFormDates("newPromo"))}.${on ? "" : " <b>Switched off for now.</b>"}`;
@@ -898,7 +924,14 @@ window.paintInviteFormSummary = function() {
     : "";
   const dl = codeFormVal("newInviteDeliverables") || ((typeof window.getAdminTfpPackage === "function" && window.getAdminTfpPackage()) || {}).specs || "";
   const on = document.getElementById("newInviteActive")?.checked !== false;
-  el.innerHTML = `Talent who type <b>${codeFormEsc(codeFormName("newInviteCode", "this code"))}</b> can book a test shoot ${codeFormEsc(venue)}.${codeFormEsc(rent)}${dl ? ` They get ${codeFormEsc(dl)}.` : ""} ${codeFormEsc(codeFormDates("newInvite"))}.${on ? "" : " <b>Switched off for now.</b>"}`;
+  const sess = (window.BKOPT_SESSIONS || []).find((s) => s.key === codeFormVal("newInviteSession"));
+  const sessWords = sess ? ` The session is fixed as a ${sess.name.toLowerCase()}${sess.key === "full" ? "" : ", so only that half of the date is held"}.` : " It holds half a date.";
+  const freeNames = window.freeExtrasBoxNames("newInvite");
+  // Said the way the booking page words it: the line, then each free extra added, and the "no RAW files" note dropped.
+  const getsLine = freeNames.length
+    ? [dl.replace(/\s*\((No RAW files delivered|RAW files not included)\)\s*$/i, ""), ...freeNames].filter(Boolean).join(" + ")
+    : dl;
+  el.innerHTML = `Talent who type <b>${codeFormEsc(codeFormName("newInviteCode", "this code"))}</b> can book a test shoot ${codeFormEsc(venue)}.${codeFormEsc(rent)}${codeFormEsc(sessWords)}${getsLine ? ` They get ${codeFormEsc(getsLine)}.` : ""} ${codeFormEsc(codeFormDates("newInvite"))}.${on ? "" : " <b>Switched off for now.</b>"}`;
 };
 // "Make one up", inside the invite form: a code in the studio's own style,
 // put in the box rather than reopening the form (v589).
@@ -974,9 +1007,14 @@ window.saveInviteCodeFromForm = function() {
 
   // This invite's own deliverables, in place of the test-shoot default (v588). Written only when set.
   const deliverables = window.cleanDeliverables(document.getElementById("newInviteDeliverables")?.value);
+  // The session this invite fixes and the extras it gives free (Dec 2026). Each is written only when set.
+  const session = window.cleanInviteSession(document.getElementById("newInviteSession")?.value);
+  const freeExtras = window.readFreeExtrasBoxes("newInvite");
   const entry = {
     code, desc, location, venueCost, homeStudioDiscount,
     ...(deliverables ? { deliverables } : {}),
+    ...(session ? { session } : {}),
+    ...(freeExtras.length ? { freeExtras } : {}),
     ...(isOn ? {} : { active: false }),
     ...(dates.startDate ? { startDate: dates.startDate } : {}),
     ...(dates.endDate ? { endDate: dates.endDate } : {}),
@@ -3088,6 +3126,9 @@ window.moveAdminPackageRow = function(index, dir) {
             ...(b.status ? { status: b.status === "meeting" ? "busy" : b.status } : {}),
             ...(b.type && b.status !== "meeting" ? { type: b.type } : {}),
             ...(b.contractVersion && b.status !== "meeting" ? { contractVersion: b.contractVersion } : {}),
+            // How much of the day it takes: "am", "pm" or "full". All a visitor is told about the session, so a half-day
+            // booking leaves the other half open to ask for. Worked out here from the session the studio's copy holds.
+            part: window.bookingDayPart ? window.bookingDayPart(b) : "full",
             // The album this day belongs to, when it came from one. Not personal
             // (the album is on the site), and syncCalendarWithShoots matches on
             // it: without it a second device cannot tell the published entry
@@ -5701,7 +5742,7 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
           const nameHere = removed[kind][fp];
           const wasRemoved = nameHere !== undefined;
           const what = kind === "promo"
-            ? [v.flat ? `Flat ₹${Number(v.flat).toLocaleString("en-IN")} off` : v.pct ? `${v.pct}% off` : "Home studio only", v.label].filter(Boolean).join(" — ")
+            ? [v.flat ? `Flat ₹${Number(v.flat).toLocaleString("en-IN")} off` : v.pct ? `${v.pct}% off` : (window.cleanFreeExtras(v.freeExtras).length ? "Free extras" : "Home studio only"), v.label].filter(Boolean).join(" — ")
             : (v.desc || "Invite code");
           const why = wasRemoved
             ? "You removed it on this computer, but clients can still use it until you press Publish now."
@@ -5850,6 +5891,30 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
                 </span>
               </div>`;
 
+        /* Extras a code gives free, ticked from the studio's own list (Calendar → Booking page tab). Each box carries the
+           extra's id, which is what the code stores: renaming or repricing an extra does not unhook it, and one the
+           studio has deleted simply stops being given. */
+        const offeredExtras = (window.bkoptGet ? window.bkoptGet().addons : []);
+        const freeExtrasHtml = (prefix, what) => `
+            <div class="cx-section">
+              <h4>Extra deliverables, free <em>optional</em></h4>
+              ${offeredExtras.length
+                ? offeredExtras.map((a) => `<label class="cx-check"><input type="checkbox" id="${prefix}Free_${esc(a.id)}" data-free-extra="${esc(a.id)}" /><span>${esc(a.label)} <em>— ₹${Number(a.price).toLocaleString("en-IN")}</em></span></label>`).join("")
+                : `<p class="cx-hint">You have not added any extra deliverables yet. Add them on this page, Booking page tab, and you can give them free here.</p>`}
+              <p class="cx-hint">${esc(what)}</p>
+            </div>`;
+        // What a code's card says about its free extras and (invites) its fixed session.
+        const freeExtrasWords = (c) => {
+          const ids = window.cleanFreeExtras(c && c.freeExtras);
+          if (!ids.length) return "";
+          const found = window.codeFreeExtras(c).map((a) => a.label), gone = ids.length - found.length;
+          return found.join(", ") + (gone ? `${found.length ? " · " : ""}${gone} no longer offered` : "");
+        };
+        const sessionWords = (c) => {
+          const s = (window.BKOPT_SESSIONS || []).find((x) => x.key === (c && c.session));
+          return s ? `${s.name} (${(s.label.match(/\(([^)]+)\)/) || [])[1] || ""})` : "";
+        };
+
         const creatorFormHtml = `
           <div id="promoCreatorForm" class="cx-form" style="display: none;" oninput="window.paintPromoFormSummary && window.paintPromoFormSummary()" onchange="window.paintPromoFormSummary && window.paintPromoFormSummary()">
             <div class="cx-form-head">
@@ -5890,6 +5955,7 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
               <input type="text" id="newPromoDeliverables" maxlength="200" placeholder="e.g. 25 proofs + 6 retouched photos" />
               <p class="cx-hint">Blank: each package keeps its own. Filled: replaces the deliverables of whichever package the client picks, on their quote and in their signed record.</p>
             </div>
+            ${freeExtrasHtml("newPromo", "Ticked extras are added to the client's booking at no charge, and their quote, email and signed record say they came free with this code. The code's % or ₹ off still comes off the package and the extras that are not free.")}
             ${window.codeDatesFieldsHtml("newPromo")}
             <label class="cx-check cx-on"><input type="checkbox" id="newPromoActive" checked /><span><b>Switched on</b> — clients can use it. Switch it off to pause it; it keeps everything set here.</span></label>
             <p class="cx-sum" id="promoFormSummary" aria-live="polite"></p>
@@ -5938,10 +6004,19 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
               <p class="cx-hint">Only when the booking carries a home studio rental — your standard rate, or the venue cost above.</p>
             </div>
             <div class="cx-section">
+              <h4><label for="newInviteSession">Session</label> <em>optional</em></h4>
+              <select id="newInviteSession" aria-label="The session this code fixes">
+                <option value="">The talent chooses — a half day, the morning unless they pick the afternoon</option>
+                ${(window.BKOPT_SESSIONS || []).map((s) => `<option value="${esc(s.key)}">${esc(s.label)}</option>`).join("")}
+              </select>
+              <p class="cx-hint">Fixes the session for talent who book with this code: they see it locked. The calendar holds only that part of the date, so a morning or afternoon leaves the other half open to clients. A test shoot holds half a date either way.</p>
+            </div>
+            <div class="cx-section">
               <h4><label for="newInviteDeliverables">Deliverables</label> <em>optional</em></h4>
               <input type="text" id="newInviteDeliverables" maxlength="200" placeholder="e.g. Full proof gallery + 5 retouched photos" />
               <p class="cx-hint">Blank: your test-shoot default (${esc(tfpDefault)}). Filled: talent booking with this code see this instead, and it is named in their signed record.</p>
             </div>
+            ${freeExtrasHtml("newInvite", "Ticked extras are added to what talent get with this code and named in their signed record. A test shoot has no prices, so they simply extend its deliverables.")}
             ${window.codeDatesFieldsHtml("newInvite")}
             <label class="cx-check cx-on"><input type="checkbox" id="newInviteActive" checked /><span><b>Switched on</b> — invited talent can use it. Switch it off to pause it; it keeps everything set here.</span></label>
             <p class="cx-sum" id="inviteFormSummary" aria-live="polite"></p>
@@ -5969,7 +6044,7 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
                 <span class="cx-badges">${window.codeStatusBadgeHtml(o)}<span class="code-live-slot" data-kind="invite" data-fp="${fp}"></span></span>
               </div>
               ${codeLine(codeStr, "invite code", codeStr === activeInviteCode ? `<span class="cx-tag" title="The code the studio's share links carry">Share-link code</span>` : "")}
-              ${facts([["Venue", o.location || "The talent chooses"], ["Venue cost", venueCost], ["Rental", rentalWords(window.getPromoHomeStudioDiscount(o))], ["Dates", window.codeDatesLine(o)], ["Shoot dates", window.codeShootLine(o).replace(/^Shoots /, "")], ["If the month is full", o.allowFullMonth === true ? "Can still book it: agreed by email" : ""], ["Deliverables", o.deliverables || ""]])}
+              ${facts([["Venue", o.location || "The talent chooses"], ["Venue cost", venueCost], ["Rental", rentalWords(window.getPromoHomeStudioDiscount(o))], ["Dates", window.codeDatesLine(o)], ["Shoot dates", window.codeShootLine(o).replace(/^Shoots /, "")], ["If the month is full", o.allowFullMonth === true ? "Can still book it: agreed by email" : ""], ["Session", sessionWords(o)], ["Deliverables", o.deliverables || ""], ["Free extras", freeExtrasWords(o)]])}
               <div class="code-live-note cx-live-note" data-kind="invite" data-fp="${fp}" hidden></div>
               ${cardFoot(isOn, "Invite", codeStr)}
             </article>`;
@@ -5981,7 +6056,9 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
           // the home studio rental — "0% off" would misstate that as a
           // discount the code does not actually give.
           const hasPackageDiscount = !!(item.flat || item.pct);
-          const headline = !hasPackageDiscount ? "Home studio rental only"
+          const givesExtras = window.cleanFreeExtras(item.freeExtras).length > 0;
+          const givesRental = window.getPromoHomeStudioDiscount(item).type !== "none";
+          const headline = !hasPackageDiscount ? (givesExtras ? (givesRental ? "Free extras and home studio rental" : "Free extras only") : "Home studio rental only")
             : (item.flat ? `₹${Number(item.flat).toLocaleString("en-IN")} off` : `${item.pct}% off`);
           const state = window.codeStatus(item);
           const fp = lowFp(window.publishedPromoEntry(codeKey, item)[0]);
@@ -5993,7 +6070,7 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
               </div>
               ${codeLine(codeKey, "promo code")}
               ${item.label ? `<p class="cx-note">${esc(item.label)}</p>` : ""}
-              ${facts([["Comes off", hasPackageDiscount ? (item.includeAddons ? "The package and the rental" : "The package") : ""], ["Rental", rentalWords(window.getPromoHomeStudioDiscount(item))], ["Dates", window.codeDatesLine(item)], ["Shoot dates", window.codeShootLine(item).replace(/^Shoots /, "")], ["Deliverables", item.deliverables || ""]])}
+              ${facts([["Comes off", hasPackageDiscount ? (item.includeAddons ? "The package and the rental" : "The package") : ""], ["Rental", rentalWords(window.getPromoHomeStudioDiscount(item))], ["Dates", window.codeDatesLine(item)], ["Shoot dates", window.codeShootLine(item).replace(/^Shoots /, "")], ["Deliverables", item.deliverables || ""], ["Free extras", freeExtrasWords(item)]])}
               <div class="code-live-note cx-live-note" data-kind="promo" data-fp="${fp}" hidden></div>
               ${cardFoot(window.promoCodeIsActive(item), "Promo", codeKey)}
             </article>`;
@@ -6246,9 +6323,14 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
         } else {
           dayClasses.push("day-open");
         }
+        // One half of the day taken by a half-day booking: the other half is still free (marked in the corner).
+        const halfWord = status.isHalfBooked ? window.dayPartWord(status.takenAm ? "am" : "pm") : "";
+        const halfFree = status.isHalfBooked ? window.dayPartWord(status.freePart) : "";
+        if (status.isHalfBooked) dayClasses.push("day-half", status.takenAm ? "day-half-am" : "day-half-pm");
+        const halfTag = status.isHalfBooked ? `<span class="admin-cal-half">${status.takenAm ? "AM" : "PM"} only</span>` : "";
 
         html += `
-          <div class="${dayClasses.join(" ")}" data-date="${status.key}">
+          <div class="${dayClasses.join(" ")}" data-date="${status.key}"${status.isHalfBooked ? ` title="${esc(`The ${halfWord} is booked. The ${halfFree} is free for a half day.`)}"` : ""}>
             <div style="display: flex; justify-content: space-between; align-items: flex-start;">
               <span class="admin-cal-num">${day}</span>
               ${status.hasWorkshop && !status.hasConfirmedBooking ? `<span class="admin-cal-badge badge-workshop">Workshop</span>` :
@@ -6264,7 +6346,8 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
             </div>
             <div>
               ${window.privateNotesFor(status.key).map((n) => `<div class="admin-cal-note" title="Private note — only you see this: ${esc(n.text)}">📝 ${esc(n.text)}</div>`).join("")}
-              ${status.bookings.map(b => `<div class="admin-cal-client-item" title="${esc(window.bookingWho(b))} - ${esc(b.type)}">${esc(window.bookingWho(b))}</div>`).join("")}
+              ${halfTag}
+              ${status.bookings.map(b => { const bp = window.bookingDayPart(b); const tag = bp === "full" ? "" : ` · ${bp === "am" ? "AM" : "PM"}`; return `<div class="admin-cal-client-item" title="${esc(window.bookingWho(b))} - ${esc(b.type)}${bp === "full" ? "" : ` (${window.dayPartWord(bp)})`}">${esc(window.bookingWho(b))}${tag}</div>`; }).join("")}
               ${remMarks(status.key, remItems)}
             </div>
           </div>
@@ -6513,6 +6596,12 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
       const dateTitle = (() => { const [y, m, d] = dKey.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "long", year: "numeric" }); })();
       const KINDS = [["booking", "Client booking"], ["test", "Test shoot"], ["pencil", "Penciled in — they say they will book; day stays open to others"], ["hold", "Held — day looks taken until the contract is signed"], ["workshop", "Workshop — you are away learning"], ["assisting", "Assisting another photographer"], ["meeting", "Meeting or studio visit"]];
       const dur = (v, label) => `<option value="${v}"${(b.duration || "Full Day") === v ? " selected" : ""}>${label}</option>`;
+      /* A booking made on the booking page records its session in the page's own words ("Half Day Morning (10:30 AM –
+         2:30 PM)", "Flexible / Photographer Choice", custom hours), which none of the four options below equal. The
+         box then opened on "Full day", and saving without touching it turned a half day into a full one — which now
+         takes the whole date. Such a session is kept, and offered as it was booked. */
+      const durKnown = ["Full Day", "Half Day (Morning)", "Half Day (Afternoon)", "Half Day (Flexible)"].includes(b.duration || "Full Day");
+      const durAsBooked = durKnown ? "" : `<option value="${esc(b.duration)}" selected>As booked · ${esc(b.duration)}</option>`;
       const where0 = b.meetWhere || "studio";
       modalContainer.innerHTML = `
         <div class="date-admin-modal-overlay" id="editBookingOverlay">
@@ -6547,8 +6636,9 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
                 </div>
                 <div class="dam-row" data-kinds="booking test hold pencil">
                   <label class="dam-field"><span>Project type</span><input type="text" id="eb_type" value="${esc(b.type || "Shoot")}" /></label>
-                  <label class="dam-field"><span>Duration</span><select id="eb_duration">${dur("Full Day", "Full day")}${dur("Half Day (Morning)", "Half day · morning (9 AM – 1 PM)")}${dur("Half Day (Afternoon)", "Half day · afternoon (2 PM – 6 PM)")}${dur("Half Day (Flexible)", "Half day · flexible hours")}</select></label>
+                  <label class="dam-field"><span>Duration</span><select id="eb_duration">${durAsBooked}${dur("Full Day", "Full day")}${dur("Half Day (Morning)", "Half day · morning (9 AM – 1 PM)")}${dur("Half Day (Afternoon)", "Half day · afternoon (2 PM – 6 PM)")}${dur("Half Day (Flexible)", "Half day · flexible hours")}</select></label>
                 </div>
+                <p class="dam-hint" data-kinds="booking test hold pencil">A morning or afternoon half day takes only that half of the date; the other half stays open to clients. A full day takes the whole date, and so do flexible or custom hours on a paid booking. A test shoot holds just the morning unless you pick the afternoon here (or set it to a full day).</p>
                 <div class="dam-row" data-kinds="booking test hold pencil assisting meeting">
                   <label class="dam-field"><span id="eb_emailLabel">Email</span><input type="email" id="eb_email" value="${esc(b.email || "")}" /></label>
                   <label class="dam-field"><span id="eb_phoneLabel">Phone</span><input type="tel" id="eb_phone" value="${esc(b.phone || "")}" /></label>
@@ -6661,7 +6751,9 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
       if (!modalContainer) return;
 
       const dateLabel = dateObj.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "long", year: "numeric" });
-      const statusPill = status.isBooked
+      const statusPill = status.isHalfBooked
+        ? `<span class="roster-pill roster-pill-hold">Half booked · ${window.dayPartWord(status.takenAm ? "am" : "pm")} taken, ${window.dayPartWord(status.freePart)} free</span>`
+        : status.isBooked
         ? `<span class="roster-pill roster-pill-confirmed">Booked · ${status.bookings.length} slot${status.bookings.length > 1 ? "s" : ""}</span>`
         : status.isBlocked
           ? `<span class="roster-pill roster-pill-neutral">Blocked · ${status.isDefaultBlockedWeekday ? "weekday default" : "custom"}</span>`
@@ -6781,6 +6873,7 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
                     </select>
                   </label>
                 </div>
+                <p class="dam-hint">A morning or afternoon half day takes only that half of the date; the other half stays open to clients. A test shoot holds just the morning unless you pick the afternoon.</p>
                 <div class="dam-row" id="m_roleRow" hidden>
                   <label class="dam-field"><span>Their role</span><select id="m_requesterRole">${window.testShootRoleOptions("")}</select></label>
                 </div>
@@ -6894,7 +6987,15 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
         if (lab) lab.textContent = tfp ? "Requested by" : "Client / model";
         if (box) box.placeholder = tfp ? "Model, designer, brand or make-up artist" : "Name or brand";
         if (row) row.hidden = !tfp;
+        // A test shoot holds half a date: the session offered is the morning until you pick otherwise, and goes back to a
+        // full day if the type is changed away again without the session having been touched.
+        const dur = $("#m_clientDuration");
+        if (dur) {
+          if (tfp && dur.value === "Full Day") { dur.value = "Half Day (Morning)"; dur.dataset.auto = "1"; }
+          else if (!tfp && dur.dataset.auto === "1" && dur.value === "Half Day (Morning)") { dur.value = "Full Day"; delete dur.dataset.auto; }
+        }
       };
+      $("#m_clientDuration")?.addEventListener("change", (e) => { delete e.currentTarget.dataset.auto; });
       $("#m_clientType")?.addEventListener("change", syncWhoFields);
       syncWhoFields();
 

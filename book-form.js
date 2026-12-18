@@ -374,6 +374,11 @@
         checkAvailabilityBadge();
       }
 
+      // The half of the day the client asked for: "am" or "pm" only when they picked that half day by name. "Flexible",
+      // custom hours, a full day and a form left alone all hold the whole date, except on a test shoot,
+      // which is always a half day (the morning unless the afternoon or a late call time is picked).
+      const requestedDayPart = () => window.bookingDayPart({ duration: $("#b_duration")?.value || "", type: $("#b_type")?.value || "", startTime: $("#b_time_start")?.value || "" });
+
       function checkAvailabilityBadge() {
         const badge = $("#b_date_availability_badge");
         const bookedNote = $("#b_date_booked_note");
@@ -414,7 +419,13 @@
 
         const st = getCalDateStatus(targetDate);
         badge.style.display = "inline-flex";
-        if (bookedNote) bookedNote.style.display = st.isBooked ? "block" : "none";
+        if (bookedNote) {
+          // The note has one default sentence; a half-booked day words it differently, so put it back each time.
+          if (!bookedNote.dataset.def) bookedNote.dataset.def = bookedNote.textContent;
+          bookedNote.textContent = bookedNote.dataset.def;
+          bookedNote.style.color = "#dc2626";
+          bookedNote.style.display = st.isBooked ? "block" : "none";
+        }
 
         if ((st.hasWorkshop || st.hasAssisting) && !st.hasConfirmedBooking) {
           badge.style.background = "rgba(156,163,175,0.12)";
@@ -427,6 +438,21 @@
           badge.style.border = "1px solid rgba(220,38,38,0.3)";
           badge.style.color = "#dc2626";
           badge.innerHTML = "🔴 BUSY";
+        } else if (st.isHalfBooked) {
+          // Only one half of the day is taken (a half-day booking): the other half is free to ask for.
+          const taken = window.dayPartWord(st.takenAm ? "am" : "pm"), free = window.dayPartWord(st.freePart);
+          const wantsFree = requestedDayPart() === st.freePart;
+          const tone = wantsFree ? ["16,185,129", "#059669"] : ["217,119,6", "#d97706"];
+          badge.style.background = `rgba(${tone[0]},0.12)`;
+          badge.style.border = `1px solid rgba(${tone[0]},0.3)`;
+          badge.style.color = tone[1];
+          badge.innerHTML = wantsFree ? `🟢 ${free.toUpperCase()} AVAILABLE` : `🟠 ${taken.toUpperCase()} TAKEN — ${free.toUpperCase()} FREE`;
+          if (bookedNote) {
+            bookedNote.style.color = wantsFree ? "#059669" : "#b45309";
+            bookedNote.textContent = wantsFree
+              ? `The ${taken} of this date is booked. The ${free} is free for your half day.`
+              : `The ${taken} of this date is already booked. The ${free} is free if a half day works for you: choose the ${free} half day below. You're welcome to send a request anyway, and I'll confirm it or suggest another date.`;
+          }
         } else if (st.isBooked) {
           badge.style.background = "rgba(220,38,38,0.12)";
           badge.style.border = "1px solid rgba(220,38,38,0.3)";
@@ -464,6 +490,9 @@
         checkAvailabilityBadge();
       });
 
+      // The badge speaks about the half of the day asked for, so it follows the session.
+      $("#b_duration")?.addEventListener("change", checkAvailabilityBadge);
+
       let adminManageMode = false;
 
       function renderCalendar() {
@@ -489,6 +518,7 @@
           <div class="dp-legend">
             <span class="dp-legend-item"><span class="dp-legend-dot dot-available"></span> Open</span>
             <span class="dp-legend-item"><span class="dp-legend-dot dot-booked"></span> Booked</span>
+            <span class="dp-legend-item"><span class="dp-legend-dot dot-half"></span> One half free</span>
             <span class="dp-legend-item"><span class="dp-legend-dot dot-testshoot"></span> Test shoot</span>
             <span class="dp-legend-item"><span class="dp-legend-dot dot-workshop"></span> Workshop</span>
             <span class="dp-legend-item"><span class="dp-legend-dot dot-assisting"></span> Assisting</span>
@@ -540,6 +570,10 @@
             } else if (status.isBusyOnly) {
               classes.push("dp-booked");
               titleAttr = "Busy that day — you can still send a request, and I'll confirm or suggest another time";
+            } else if (status.isHalfBooked) {
+              // One half of the day is taken: the cell shows which, and stays open to a request for the other half.
+              classes.push("dp-half", status.takenAm ? "dp-half-am" : "dp-half-pm");
+              titleAttr = `The ${window.dayPartWord(status.takenAm ? "am" : "pm")} is already booked — the ${window.dayPartWord(status.freePart)} is free for a half day. You can still send a request, and I'll confirm or suggest an alternative`;
             } else if (status.isBooked) {
               classes.push("dp-booked");
               if (status.hasTestShoot) classes.push("dp-testshoot");
@@ -559,7 +593,7 @@
           if (!past && !isUserAdmin) {
             const refusing = codeWindowRefusing(d);
             if (refusing && !classes.includes("dp-workshop") && !classes.includes("dp-assisting") && !classes.includes("dp-blocked")) {
-              ["dp-active", "dp-booked", "dp-testshoot", "dp-open-weekday"].forEach((c) => { const i = classes.indexOf(c); if (i >= 0) classes.splice(i, 1); });
+              ["dp-active", "dp-booked", "dp-testshoot", "dp-open-weekday", "dp-half", "dp-half-am", "dp-half-pm"].forEach((c) => { const i = classes.indexOf(c); if (i >= 0) classes.splice(i, 1); });
               classes.push("dp-outside");
               titleAttr = window.shootWindowMessage(refusing);
             }
@@ -719,6 +753,19 @@
             });
           });
 
+          // A day with one half taken: chosen like any open day, with a word about which half is free.
+          popup.querySelectorAll(".dp-cell.dp-half").forEach(cell => {
+            cell.addEventListener("click", (e) => {
+              e.stopPropagation();
+              const day = parseInt(cell.dataset.day);
+              const clicked = new Date(viewYear, viewMonth, day);
+              if (refuseFullTestMonth(clicked)) return;
+              selectDate(clicked);
+              const st = getCalDateStatus(clicked);
+              toast(`${MONTHS[viewMonth]} ${day}: the ${window.dayPartWord(st.takenAm ? "am" : "pm")} is booked and the ${window.dayPartWord(st.freePart)} is free for a half day. You can still send a request for it.`);
+            });
+          });
+
           popup.querySelectorAll(".dp-cell.dp-booked").forEach(cell => {
             cell.addEventListener("click", (e) => {
               e.stopPropagation();
@@ -874,7 +921,10 @@
       const promo = promoKey ? live(promos[promoKey]) : null;
       const v = $("#b_budget")?.value || "";
       const pkg = (typeof getAdminPackages === "function" ? getAdminPackages() : []).find((p) => v.includes(p.name)) || null;
-      return window.bookingDeliverables({ tfp, invite, promo, pkg });
+      // Extras on a paid booking, ticked or given free by the promo code: a package line that says no RAW files are
+      // delivered must not sit beside one that is handing them over.
+      const extras = tfp ? [] : [...((bookingCalc && bookingCalc.addons) || []), ...((bookingCalc && bookingCalc.freeAddons) || [])];
+      return window.bookingDeliverables({ tfp, invite, promo, pkg, extras });
     }
     // Shown everywhere the form names the test-shoot deliverables in its fixed markup.
     function paintDeliverables() {
@@ -1127,6 +1177,10 @@
                   ? `🎉 Promo Offer Applied: ${tagMsg} on your package — plus ${bannerHsDiscount.type === "flat" ? `₹${Number(bannerHsDiscount.value || 0).toLocaleString("en-IN")}` : `${bannerHsDiscount.value}%`} off the home studio rental if you shoot there!`
                   : `🎉 Promo Offer Applied: You save ${tagMsg} on your selected package total!`;
             savingsBadge.textContent = studioText(savingsBadge.textContent);
+            // Extras the code gives free, said here too: they are ticked for the client further down.
+            const bannerFree = (window.isProductionBrief && window.isProductionBrief()) || !pricesArePublished()
+              ? [] : window.codeFreeExtras(matchedDiscount).map((a) => a.label);
+            if (bannerFree.length) savingsBadge.textContent += ` Free with this code: ${bannerFree.join(", ")}.`;
             if (btnDiscount) {
               btnDiscount.textContent = "✕ Remove Code";
               btnDiscount.style.background = "transparent";
@@ -1533,7 +1587,10 @@
       const sessionPreset = (window.BKOPT_SESSIONS || []).find((s) => s.value === ($("#b_duration")?.value || ""));
       // Never take more off than the package costs.
       const sessionAdjust = extrasApply && sessionPreset ? Math.max(-basePrice, bkOpts.sessions.adjust[sessionPreset.key] || 0) : 0;
-      const pickedAddons = extrasApply ? bkOpts.addons.filter((a) => $(`#b_addon_${a.id}`)?.checked) : [];
+      // Extras the promo code gives free are on the booking whether or not they are ticked, and cost nothing.
+      const freeAddons = extrasApply && matchedDiscount ? window.codeFreeExtras(matchedDiscount) : [];
+      const freeIds = new Set(freeAddons.map((a) => a.id));
+      const pickedAddons = extrasApply ? bkOpts.addons.filter((a) => !freeIds.has(a.id) && $(`#b_addon_${a.id}`)?.checked) : [];
       const addonsCharge = pickedAddons.reduce((n, a) => n + a.price, 0);
       const extrasCharge = sessionAdjust + addonsCharge;
       const otherDeliverables = extrasApply ? ($("#b_other_deliverables")?.value || "").replace(/\s+/g, " ").trim().slice(0, 400) : "";
@@ -1576,6 +1633,9 @@
         sessionAdjust,
         sessionName: sessionPreset ? sessionPreset.name : "",
         addons: pickedAddons,
+        // Given free by the promo code, and which code gave them.
+        freeAddons,
+        freeAddonsCode: freeAddons.length ? enteredDiscount : "",
         addonsCharge,
         extrasCharge,
         otherDeliverables,
@@ -1607,7 +1667,7 @@
       // Deliberately after the snapshot above: the duration limits are read
       // back off bookingCalc by the badge and the submit-time check, so setting
       // them any earlier would apply this pass's limits to last pass's status.
-      syncDurationLimits(isCollabBooking);
+      syncDurationLimits(isCollabBooking, isValidInvite && matchedInvite && typeof matchedInvite === "object" ? (matchedInvite.session || "") : "");
 
       // The lines for a different session length and each extra deliverable, between the package rate and the rental.
       // Painted whatever the booking is, so a line cannot outlive the booking turning into a test shoot.
@@ -1615,8 +1675,27 @@
       if (summaryExtras) {
         const extraRow = (label, amount) => `<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 5px 0;"><span style="color: var(--ink-soft);">${esc(label)}</span><span style="font-weight: 700; color: var(--ink); white-space: nowrap;">${amount}</span></div>`;
         summaryExtras.innerHTML = (sessionAdjust ? extraRow(`${sessionPreset.name} session`, window.bkoptMoney(sessionAdjust)) : "")
-          + pickedAddons.map((a) => extraRow(a.label, `+₹${a.price.toLocaleString("en-IN")}`)).join("");
+          + pickedAddons.map((a) => extraRow(a.label, `+₹${a.price.toLocaleString("en-IN")}`)).join("")
+          + freeAddons.map((a) => extraRow(`${a.label} · free with ${enteredDiscount}`, `<s style="font-weight: 400; color: var(--ink-soft);">₹${a.price.toLocaleString("en-IN")}</s> <span style="color: #059669;">FREE</span>`)).join("");
       }
+      // The ticks for them: on and locked while the code is in, and the box goes back as the client had it when the code goes.
+      bkOpts.addons.forEach((a) => {
+        const box = $(`#b_addon_${a.id}`);
+        if (!box) return;
+        const priceEl = box.closest("label")?.querySelector("strong");
+        if (freeIds.has(a.id)) {
+          if (box.dataset.free !== "1") { box.dataset.free = "1"; box.dataset.was = box.checked ? "1" : "0"; }
+          box.checked = true;
+          box.disabled = true;
+          if (priceEl) priceEl.innerHTML = `<s style="font-weight: 400;">+₹${a.price.toLocaleString("en-IN")}</s> <span style="color: #059669;">FREE</span>`;
+        } else if (box.dataset.free === "1") {
+          box.checked = box.dataset.was === "1";
+          box.disabled = false;
+          delete box.dataset.free;
+          delete box.dataset.was;
+          if (priceEl) priceEl.textContent = `+₹${a.price.toLocaleString("en-IN")}`;
+        }
+      });
 
       // ── Studio Policies & Terms block ───────────────────────────────────
       // The Studio Rental and Travel lines in the policies panel are written
@@ -1981,10 +2060,51 @@
     // updateFields once the booking's collaboration status is settled, so a
     // verified invite code takes the full day away in the same pass that locks
     // the shoot type.
-    const syncDurationLimits = (isCollab) => {
+    /* An invite code can fix the session (Dec 2026): the select then holds that one length, in whatever way the studio
+       offers it to the public (one it has withdrawn is added back for this code's talent). The client's own pick is
+       kept to hand back if the code is taken out, and a line says why the choice is gone. */
+    const lockSessionTo = (durSel, preset) => {
+      const lockNote = () => {
+        let el = $("#b_duration_lock");
+        if (!el) {
+          const base = $("#b_duration_note");
+          el = document.createElement("div");
+          el.id = "b_duration_lock";
+          if (base) { el.style.cssText = base.style.cssText; base.insertAdjacentElement("afterend", el); }
+          else durSel.insertAdjacentElement("afterend", el);
+        }
+        return el;
+      };
+      if (preset) {
+        let opt = Array.from(durSel.options).find((o) => o.value === preset.value);
+        if (!opt) {
+          opt = new Option(preset.label, preset.value);
+          opt.dataset.fromInvite = "1";
+          durSel.add(opt, durSel.options[1] || null);
+        }
+        if (durSel.dataset.preLock === undefined) durSel.dataset.preLock = durSel.value;
+        Array.from(durSel.options).forEach((o) => { o.hidden = o !== opt; o.disabled = o !== opt; });
+        durSel.value = preset.value;
+        const note = lockNote();
+        note.style.display = "block";
+        note.innerHTML = `<strong>Your invite sets the session:</strong> ${esc(preset.name.toLowerCase())} (${esc(hoursOf(preset.label))}).`;
+      } else if (durSel.dataset.preLock !== undefined) {
+        const back = durSel.dataset.preLock;
+        delete durSel.dataset.preLock;
+        Array.from(durSel.options).forEach((o) => { if (o.dataset.fromInvite) o.remove(); else { o.hidden = false; o.disabled = false; } });
+        if (Array.from(durSel.options).some((o) => o.value === back)) durSel.value = back;
+        const note = $("#b_duration_lock");
+        if (note) note.style.display = "none";
+      }
+      const wrap = $("#b_custom_time_wrap");
+      if (wrap) wrap.style.display = durSel.value === "Custom Timings" ? "block" : "none";
+    };
+    const syncDurationLimits = (isCollab, lockKey = "") => {
       const durSel = $("#b_duration");
       if (!durSel) return;
-      const fullDayOpt = Array.from(durSel.options).find(isFullDayOption);
+      const preset = lockKey ? (window.BKOPT_SESSIONS || []).find((s) => s.key === lockKey) || null : null;
+      lockSessionTo(durSel, preset);
+      const fullDayOpt = preset ? null : Array.from(durSel.options).find(isFullDayOption);
       if (fullDayOpt) {
         fullDayOpt.hidden = isCollab;
         fullDayOpt.disabled = isCollab;
@@ -1999,7 +2119,7 @@
       const flexOpt = Array.from(durSel.options).find((o) => o.value === DEFAULT_DURATION);
       if (flexOpt) flexOpt.textContent = `Flexible / Photographer Choice (Recommended · defaults to ${hoursOf(isCollab ? DEFAULT_SESSION_COLLAB : DEFAULT_SESSION_PAID)})`;
       const note = $("#b_duration_note");
-      if (note) note.style.display = isCollab ? "block" : "none";
+      if (note) note.style.display = isCollab && !preset ? "block" : "none";
       updateCustomTimeBadge();
     };
 
@@ -2848,7 +2968,16 @@
         ? dateEl0._wpsPickedDates.slice()
         : parseTypedDates(date);
       const dateStatusTarget = requestedDates[0] || null;
-      const dateAlreadyBooked = dateStatusTarget ? getCalDateStatus(dateStatusTarget).isBooked : false;
+      /* "Already booked" means the part of the day asked for is taken. A half day asked for in the free half of a day that
+         has a half-day booking is not a clash, and is said so (dateHalfNote) rather than flagged as one. */
+      const dateStatusNow = dateStatusTarget ? getCalDateStatus(dateStatusTarget) : null;
+      const askedPart = window.bookingDayPart({ duration: $("#b_duration")?.value || "", type: $("#b_type")?.value || "", startTime: $("#b_time_start")?.value || "" });
+      const dateAlreadyBooked = !!dateStatusNow && dateStatusNow.isBooked && !(dateStatusNow.isHalfBooked && askedPart === dateStatusNow.freePart);
+      const dateClashText = dateStatusNow && dateStatusNow.isHalfBooked
+        ? `The ${window.dayPartWord(dateStatusNow.takenAm ? "am" : "pm")} of this date is already booked and this request overlaps it`
+        : "This date already has a booking on the calendar";
+      const dateHalfNote = dateStatusNow && dateStatusNow.isHalfBooked && !dateAlreadyBooked
+        ? `ℹ️ Date Status: The ${window.dayPartWord(dateStatusNow.takenAm ? "am" : "pm")} of this day is already booked; this request is for the free ${window.dayPartWord(dateStatusNow.freePart)} half day.\n` : "";
 
       // The picker disables closed days, but a date typed by hand went through
       // untouched: a Tuesday, or a Saturday the studio had blocked, reached
@@ -2956,8 +3085,12 @@
         const xSession = (bookingCalc && bookingCalc.sessionAdjust) || 0;
         const xSessionName = (bookingCalc && bookingCalc.sessionName) || "";
         const xOther = (bookingCalc && bookingCalc.otherDeliverables) || "";
+        // Extras the promo code gave free: part of the deliverables, at no charge, and named with the code that gave them.
+        const xFree = (bookingCalc && bookingCalc.freeAddons) || [];
+        const xFreeCode = (bookingCalc && bookingCalc.freeAddonsCode) || "";
         const paidExtrasText =
           (xAddons.length ? ` Added by the Client: ${xAddons.map((a) => `${a.label} (₹${a.price.toLocaleString("en-IN")})`).join("; ")}.` : "") +
+          (xFree.length ? ` Included at no charge with promo code ${xFreeCode}: ${xFree.map((a) => `${a.label} (worth ₹${a.price.toLocaleString("en-IN")})`).join("; ")}.` : "") +
           (xSession ? ` Session length: ${xSessionName.toLowerCase()}, which ${xSession > 0 ? "adds" : "takes"} ₹${Math.abs(xSession).toLocaleString("en-IN")} ${xSession > 0 ? "to" : "off"} the package rate.` : "") +
           (xOther ? ` Further deliverables asked for by the Client, not included in the fee above and quoted separately by the Studio before anything is billed: ${xOther}.` : "");
         // A promo code can hand the venue over free. The waiver is stated
@@ -3017,6 +3150,7 @@
           const parts = [`package ${contractRs(calc.basePrice)}`];
           if (xSession) parts.push(`${xSessionName.toLowerCase()} ${xSession < 0 ? "−" : "+"}${contractRs(Math.abs(xSession))}`);
           xAddons.forEach((a) => parts.push(`${a.label} +${contractRs(a.price)}`));
+          xFree.forEach((a) => parts.push(`${a.label} free with code ${xFreeCode}`));
           if (homeStudioRentalFee > 0) parts.push(`studio rental +${contractRs(homeStudioRentalFee)}`);
           if (calc.savings > 0) parts.push(`discount −${contractRs(calc.savings)}`);
           // Itemised only when it adds up to the total exactly; otherwise the total alone is stated.
@@ -3207,6 +3341,7 @@
             // here so a booking's record can show where the total came from.
             sessionAdjust: xSession,
             addons: xAddons.map((a) => ({ label: a.label, price: a.price })),
+            ...(xFree.length ? { freeAddons: xFree.map((a) => ({ label: a.label, price: a.price })), freeAddonsCode: xFreeCode } : {}),
             extrasCharge: xSession + xAddons.reduce((n, a) => n + a.price, 0),
             homeStudioFee: homeStudioFee || 0,
             savings: savings,
@@ -3245,7 +3380,8 @@
               ? " · home studio rental waived"
               : (homeStudioDiscountedByPromo ? ` · ${homeStudioPromoDiscountLabel} on the home studio rental`
                 : (homeStudioRaisedByPromo ? ` · home studio rental set to ${inr(homeStudioRentalFee)} by the code` : ""))) +
-            ((!promoMeta.tag && !homeStudioWaivedByPromo && !homeStudioDiscountedByPromo && !homeStudioRaisedByPromo) ? " · no discount applies to this booking" : "")
+            (xFree.length ? ` · gives ${xFree.map((a) => a.label).join(", ")} free` : "") +
+            ((!promoMeta.tag && !homeStudioWaivedByPromo && !homeStudioDiscountedByPromo && !homeStudioRaisedByPromo && !xFree.length) ? " · no discount applies to this booking" : "")
           : (enteredDiscount ? `${enteredDiscount} — not recognised, no discount applied` : "");
         const packageDiscountLine = savings > 0 ? `− ${inr(savings)} (${discountTagText})` : "";
         const venueChargeLine = homeStudioRentalFee > 0
@@ -3288,7 +3424,10 @@
               })();
         // What was added to the package, in the words the quote used (empty unless it applies to this booking).
         const sessionPriceLine = xSession ? `${xSessionName} — ${window.bkoptMoney(xSession)} on the package rate` : "";
-        const addonsLine = xAddons.map((a) => `${a.label} (+${inr(a.price)})`).join("; ");
+        const addonsLine = [
+          ...xAddons.map((a) => `${a.label} (+${inr(a.price)})`),
+          ...xFree.map((a) => `${a.label} (FREE with promo code ${xFreeCode} — worth ${inr(a.price)})`)
+        ].join("; ");
         const otherDeliverablesLine = xOther ? `${xOther} — not in the quote; the studio quotes it by email before anything is billed` : "";
         const extrasPricingLines =
           (sessionPriceLine ? `Session Price: ${sessionPriceLine}\n` : "") +
@@ -3335,7 +3474,7 @@
           `Shoot Type: ${typeLine}\n` +
           `Proposed Date: ${date}\n` +
           (laterMode ? `⚠️ Date Status: TO BE AGREED — the client has seen the costs, accepted the terms and signed. Agree a date with them by email, then add it to the calendar as a Test shoot.\n` : "") +
-          (dateAlreadyBooked ? `⚠️ Date Status: This date already has a booking on the calendar — decide whether to confirm anyway or suggest an alternative.\n` : "") +
+          (dateAlreadyBooked ? `⚠️ Date Status: ${dateClashText} — decide whether to confirm anyway or suggest an alternative.\n` : "") + dateHalfNote +
           `Session Duration: ${sessionDuration || '—'}\n` +
           `Location Pref: ${locationVal}\n` +
           `Studio Space Rental: ${studioSpaceVal.replace(/ \(Billed at Actuals\)/g, "")}\n` +
@@ -3396,7 +3535,7 @@
           `Shoot Type: ${typeLine}\n` +
           `Proposed Date: ${date}\n` +
           (laterMode ? `⚠️ Date Status: TO BE AGREED — the client has seen the costs, accepted the terms and signed. Agree a date with them by email, then add it to the calendar as a Test shoot.\n` : "") +
-          (dateAlreadyBooked ? `⚠️ Date Status: This date already has a booking on the calendar — decide whether to confirm anyway or suggest an alternative.\n` : "") +
+          (dateAlreadyBooked ? `⚠️ Date Status: ${dateClashText} — decide whether to confirm anyway or suggest an alternative.\n` : "") + dateHalfNote +
           `Session Duration: ${sessionDuration || '—'}\n` +
           `Location Pref: ${locationVal}\n` +
           `Studio Space Rental: ${studioSpaceVal.replace(/ \(Billed at Actuals\)/g, "")}\n` +
@@ -3428,6 +3567,8 @@
             contractVersion: payload.contractVersion,
             date: payload.date,
             shootType: payload.shootType,
+            // The session the client chose: the calendar entry made from this record holds half the date for a half day.
+            duration: payload.duration || "",
             timestamp: new Date().toISOString(),
             sigCaptured: !!payload.sigDataUrl,
             agreementMethod: payload.agreementMethod || (payload.sigDataUrl ? "signature" : ""),
@@ -3471,6 +3612,7 @@
             date,
             location: locationVal,
             shootType: type,
+            duration: sessionDuration,
             contractVersion: contractRefDoc,
             sigDataUrl: sigDataUrl || "",
             agreementMethod: agreementMethod || (sigDataUrl ? "signature" : ""),
@@ -3703,7 +3845,7 @@
           "Total Savings": totalSavings > 0 ? inr(totalSavings) : "—",
           "Total Payable": pricesArePublished() ? totalPayableLine : "Not quoted — prices unavailable",
           "Payment Schedule": paymentScheduleLine,
-          ...(dateAlreadyBooked ? { "Date Status": "⚠️ This date already has a booking on the calendar — confirm anyway or offer an alternative" } : {}),
+          ...(dateAlreadyBooked ? { "Date Status": `⚠️ ${dateClashText} — confirm anyway or offer an alternative` } : (dateHalfNote ? { "Date Status": dateHalfNote.replace(/\n$/, "") } : {})),
           "Moodboard Link": moodboard || "—",
           "Concept / Vision": concept || "—",
           "Contract Agreement": agreedToTerms && isCustomContract
@@ -4237,7 +4379,7 @@
       if (partnerLabelEl) partnerLabelEl.textContent = isTfp ? "Model:" : "Client:";
       // With a different session length or extra deliverables the package price alone is not what is being agreed to,
       // so the total is stated beside it. Unchanged when nothing was added.
-      const modalAdded = !isTfp && bookingCalc && !bookingCalc.isCollabBooking && ((bookingCalc.addons || []).length || bookingCalc.sessionAdjust) && Number(bookingCalc.finalPayable) > 0
+      const modalAdded = !isTfp && bookingCalc && !bookingCalc.isCollabBooking && ((bookingCalc.addons || []).length || (bookingCalc.freeAddons || []).length || bookingCalc.sessionAdjust) && Number(bookingCalc.finalPayable) > 0
         ? `, ₹${Math.round(Number(bookingCalc.finalPayable)).toLocaleString("en-IN")} in all with your choices` : "";
       if (prodStatusEl) prodStatusEl.textContent = isTfp ? "Test shoot (collaboration)" : `Commercial / paid production${modalPackage ? ` — ${modalPackage}` : ""}${modalAdded}`;
       // A booking away from the home studio does not see where it is, nor the
@@ -4431,7 +4573,12 @@
     const saveBookDraft = () => {
       try {
         const d = {};
-        draftFields().forEach((el) => { d[el.id] = (el.type === "checkbox" || el.type === "radio") ? el.checked : el.value; });
+        draftFields().forEach((el) => {
+          // A tick a promo code forced, and a session an invite code fixed, are the code's, not the client's choice.
+          if (el.dataset.free === "1") d[el.id] = el.dataset.was === "1";
+          else if (el.id === "b_duration" && el.dataset.preLock !== undefined) d[el.id] = el.dataset.preLock;
+          else d[el.id] = (el.type === "checkbox" || el.type === "radio") ? el.checked : el.value;
+        });
         sessionStorage.setItem(BOOK_DRAFT_KEY, JSON.stringify(d));
       } catch (e) {}
     };
