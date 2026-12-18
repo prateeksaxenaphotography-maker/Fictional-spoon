@@ -3607,6 +3607,10 @@ html.theme-dark .pp-save-state.is-live { color: #6ee7b7; }
 .tm-write-sub { font-size: var(--font-sm); line-height: 1.6; color: var(--ink-soft); margin: 0; }
 .tm-form { display: flex; flex-direction: column; gap: var(--sp-3); }
 .tm-form .field-hint { margin: -4px 0 4px; }
+/* A link in the small print has to look like one: it was the same grey as the
+   words around it, with no underline, so "privacy page" and "Use the full form"
+   read as plain text. The accent colour plus an underline, as links read elsewhere. */
+.tm-form .field-hint a { color: var(--accent-text); text-decoration: underline; text-underline-offset: 2px; }
 .tm-count.is-short, .tm-count.is-over { color: var(--danger-text); }
 .tm-count.is-over { font-weight: 700; }
 .tm-honey { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
