@@ -3618,14 +3618,16 @@ window.WPS_DATA = {
           "isTentative": false,
           "status": "confirmed",
           "type": "Other",
-          "contractVersion": "V3.3-TFP"
+          "contractVersion": "V3.3-TFP",
+          "part": "full"
         },
         {
           "id": "b_audit_WPS-20260814-173509-WMCY",
           "isTentative": false,
           "status": "confirmed",
           "type": "Fashion Editorial",
-          "contractVersion": "COMMERCIAL-CONTRACT-V3.3"
+          "contractVersion": "COMMERCIAL-CONTRACT-V3.3",
+          "part": "full"
         }
       ],
       "2026-08-16": [
@@ -3634,7 +3636,8 @@ window.WPS_DATA = {
           "isTentative": false,
           "status": "confirmed",
           "type": "Fashion Editorial",
-          "contractVersion": "V3.0"
+          "contractVersion": "V3.0",
+          "part": "full"
         }
       ],
       "2026-08-22": [
@@ -3643,7 +3646,8 @@ window.WPS_DATA = {
           "isTentative": true,
           "status": "tentative",
           "type": "Fashion Editorial",
-          "contractVersion": "Pending Agreement"
+          "contractVersion": "Pending Agreement",
+          "part": "full"
         }
       ],
       "2026-08-23": [
@@ -3652,7 +3656,8 @@ window.WPS_DATA = {
           "isTentative": true,
           "status": "tentative",
           "type": "Fashion Editorial",
-          "contractVersion": "Pending Agreement"
+          "contractVersion": "Pending Agreement",
+          "part": "full"
         }
       ],
       "2026-08-30": [
@@ -3661,7 +3666,8 @@ window.WPS_DATA = {
           "isTentative": false,
           "status": "assisting",
           "type": "Assisting Photographer",
-          "contractVersion": "Pending Agreement"
+          "contractVersion": "Pending Agreement",
+          "part": "full"
         }
       ],
       "2026-08-29": [
@@ -3670,7 +3676,8 @@ window.WPS_DATA = {
           "isTentative": false,
           "status": "confirmed",
           "type": "Selective Collaboration (TFP)",
-          "contractVersion": "V3.4-TFP"
+          "contractVersion": "V3.4-TFP",
+          "part": "full"
         }
       ],
       "2026-09-13": [
@@ -3679,7 +3686,8 @@ window.WPS_DATA = {
           "isTentative": false,
           "status": "confirmed",
           "type": "Fashion Editorial",
-          "contractVersion": "V3.7-TFP"
+          "contractVersion": "V3.7-TFP",
+          "part": "full"
         }
       ],
       "2026-09-20": [
@@ -3688,13 +3696,15 @@ window.WPS_DATA = {
           "isTentative": false,
           "status": "confirmed",
           "type": "Fashion Editorial",
-          "contractVersion": "V3.7-TFP"
+          "contractVersion": "V3.7-TFP",
+          "part": "full"
         },
         {
           "id": "shoot-mubczus1xaoo4q",
           "isTentative": false,
           "status": "confirmed",
           "type": "Test Shoot",
+          "part": "full",
           "shootId": "mubczus1xaoo4q"
         }
       ],
@@ -3704,7 +3714,8 @@ window.WPS_DATA = {
           "isTentative": true,
           "status": "tentative",
           "type": "Fashion Editorial",
-          "contractVersion": "Pending Agreement"
+          "contractVersion": "Pending Agreement",
+          "part": "full"
         }
       ],
       "2026-09-16": [
@@ -3713,7 +3724,8 @@ window.WPS_DATA = {
           "isTentative": true,
           "status": "tentative",
           "type": "Fashion Editorial",
-          "contractVersion": "V3.7-COMMERCIAL"
+          "contractVersion": "V3.7-COMMERCIAL",
+          "part": "full"
         }
       ],
       "2026-10-10": [
@@ -3722,7 +3734,8 @@ window.WPS_DATA = {
           "isTentative": false,
           "status": "workshop",
           "type": "Workshop Attended",
-          "contractVersion": "Pending Agreement"
+          "contractVersion": "Pending Agreement",
+          "part": "full"
         }
       ],
       "2026-09-27": [
@@ -3732,6 +3745,7 @@ window.WPS_DATA = {
           "status": "tentative",
           "type": "Fashion Editorial",
           "contractVersion": "Pending Agreement",
+          "part": "full",
           "updatedAt": 1790354880782
         }
       ],
@@ -3742,6 +3756,7 @@ window.WPS_DATA = {
           "status": "tentative",
           "type": "Fashion Editorial",
           "contractVersion": "V4.0-COMMERCIAL",
+          "part": "full",
           "updatedAt": 1790680684907
         }
       ],
@@ -3750,6 +3765,7 @@ window.WPS_DATA = {
           "id": "b_1791442784600_e0yx",
           "isTentative": false,
           "status": "busy",
+          "part": "full",
           "updatedAt": 1791442826445
         }
       ],
@@ -3760,6 +3776,7 @@ window.WPS_DATA = {
           "status": "confirmed",
           "type": "Selective Collaboration (TFP)",
           "contractVersion": "V4.2-TFP",
+          "part": "full",
           "updatedAt": 1792479911656
         }
       ],
@@ -3770,6 +3787,7 @@ window.WPS_DATA = {
           "status": "confirmed",
           "type": "Selective Collaboration (TFP)",
           "contractVersion": "Not Required",
+          "part": "full",
           "updatedAt": 1792479931860
         }
       ],
@@ -3780,6 +3798,7 @@ window.WPS_DATA = {
           "status": "workshop",
           "type": "Workshop Attended",
           "contractVersion": "Not Required",
+          "part": "full",
           "updatedAt": 1791958244293
         }
       ],
@@ -3790,6 +3809,7 @@ window.WPS_DATA = {
           "status": "confirmed",
           "type": "Selective Collaboration (TFP)",
           "contractVersion": "Pending Agreement",
+          "part": "full",
           "updatedAt": 1793793635070
         },
         {
@@ -3797,6 +3817,7 @@ window.WPS_DATA = {
           "isTentative": false,
           "status": "confirmed",
           "type": "Test Shoot",
+          "part": "full",
           "shootId": "mwlq18u3l32nyg"
         }
       ],
@@ -3807,6 +3828,7 @@ window.WPS_DATA = {
           "status": "confirmed",
           "type": "Selective Collaboration (TFP)",
           "contractVersion": "Not Required",
+          "part": "full",
           "updatedAt": 1795521758150
         },
         {
@@ -3814,6 +3836,7 @@ window.WPS_DATA = {
           "isTentative": false,
           "status": "confirmed",
           "type": "Test Shoot",
+          "part": "full",
           "shootId": "mx24ohuvlobp67"
         }
       ],
@@ -3824,6 +3847,7 @@ window.WPS_DATA = {
           "status": "confirmed",
           "type": "Selective Collaboration (TFP)",
           "contractVersion": "V4.3-TFP",
+          "part": "full",
           "updatedAt": 1795521723350
         },
         {
@@ -3831,6 +3855,7 @@ window.WPS_DATA = {
           "isTentative": false,
           "status": "confirmed",
           "type": "Test Shoot",
+          "part": "full",
           "shootId": "mxf0mjh1i2ad0e"
         }
       ],
@@ -3841,6 +3866,7 @@ window.WPS_DATA = {
           "status": "tentative",
           "type": "Fashion Editorial",
           "contractVersion": "Pending Agreement",
+          "part": "full",
           "updatedAt": 1795521920070
         }
       ],
@@ -3851,6 +3877,7 @@ window.WPS_DATA = {
           "status": "confirmed",
           "type": "Selective Collaboration (TFP)",
           "contractVersion": "Not Required",
+          "part": "full",
           "updatedAt": 1797233276610
         }
       ],
@@ -3860,6 +3887,7 @@ window.WPS_DATA = {
           "isTentative": false,
           "status": "confirmed",
           "type": "Test Shoot",
+          "part": "full",
           "shootId": "mxoxgzqbocm5n6"
         }
       ]
@@ -3987,8 +4015,8 @@ window.WPS_DATA = {
     ],
     "paymentScheduleType": "503020",
     "productionScheduleType": "503020",
-    "updatedAt": 1797571537032,
-    "syncedAt": 1797571537032,
+    "updatedAt": 1797574543845,
+    "syncedAt": 1797574543845,
     "testShootLimits": {
       "default": 3,
       "months": {},
@@ -4091,18 +4119,6 @@ window.WPS_DATA = {
       "homeStudioDiscount": {
         "type": "free"
       }
-    },
-    "#5ae544d40832a744c73d": {
-      "flat": 7000,
-      "label": "Flat ₹7,000 Off (FRIENDLYDIS)",
-      "includeAddons": false,
-      "homeStudioDiscount": {
-        "type": "fixed",
-        "value": 2700
-      },
-      "active": true,
-      "startDate": "2026-09-21",
-      "shootTo": "2026-12-31"
     },
     "#e9952faf1ac970c957df": {
       "pct": 0,
@@ -4257,7 +4273,7 @@ window.WPS_DATA = {
   "HOME_STUDIO_RATE_TFP": 4000,
   "SETTINGS_AT": {
     "INVITE_CODES": 1795519672632,
-    "PROMO_CODES": 1793989088243,
+    "PROMO_CODES": 1797574527512,
     "PACKAGES": 1797264720106,
     "TFP_PACKAGE": 1793989181767,
     "HOME_STUDIO_RATE": 1797571523140,
