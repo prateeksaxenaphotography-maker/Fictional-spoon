@@ -5466,7 +5466,9 @@ window.resolveContractArchive = function(version) {
      custom call time is past noon. Only an explicit full day (an invite code can fix one) keeps the whole date. `startTime`
      ("13:30") is the form's own custom call time; a saved record carries it inside its session wording instead. */
   function testShootDayPart(b, dur) {
-    if (!dur) return b.part === "am" || b.part === "pm" ? b.part : "full";
+    // No session recorded: the published copy's own answer, and where there is none (an entry published before day
+    // parts existed) the morning, which is what a test shoot holds.
+    if (!dur) return b.part === "am" || b.part === "pm" || b.part === "full" ? b.part : "am";
     if (/^full\s*day/i.test(dur)) return "full";
     let startMin = null;
     if (/custom/i.test(dur)) {
@@ -5492,6 +5494,43 @@ window.resolveContractArchive = function(version) {
   const dayPartWord = (part) => (part === "am" ? "morning" : part === "pm" ? "afternoon" : "day");
   window.bookingDayPart = bookingDayPart;
   window.dayPartWord = dayPartWord;
+
+  /* Test shoots already on the calendar become half days (Dec 2026, the owner: "make all existing test shoots half
+     days"). Until then the studio's own forms recorded a test shoot as a plain "Full Day" unless told otherwise, so every
+     one held the whole date. Done once, on the studio's own device, to the test shoots from today on whose session is
+     missing or a plain full day: each becomes the morning half day, and the studio can move it to the afternoon in Edit.
+     A full day with its hours written in (an invite code that fixes one) is the studio's choice and is left alone, and so
+     are shoots already past, which free nothing. The change is stamped so it outvotes the published copy, and the
+     calendar is marked as not published: visitors see the freed half once the studio next presses Publish. */
+  function halveExistingTestShoots() {
+    const FLAG = "wps_testshoots_halved_v654";
+    try {
+      if (!isAdmin() || localStorage.getItem(FLAG)) return;
+      const settings = window.WPS_DATA && window.WPS_DATA.CALENDAR_SETTINGS;
+      if (!settings || !settings.bookedDates) return;
+      const today = window.codeTodayKey ? window.codeTodayKey() : "";
+      const now = Date.now();
+      let changed = 0;
+      Object.entries(settings.bookedDates).forEach(([dKey, list]) => {
+        if (!today || dKey < today || !Array.isArray(list)) return;
+        list.forEach((b) => {
+          if (!b || !isTestShootBooking(b) || isWorkshopBooking(b) || isAssistingBooking(b) || isBusyBooking(b)) return;
+          const dur = typeof b.duration === "string" ? b.duration.trim() : "";
+          if (dur && !/^full\s*day$/i.test(dur)) return;
+          b.duration = "Half Day (Morning)";
+          b.updatedAt = now;
+          changed++;
+        });
+      });
+      if (changed) {
+        if (!saveCalendarSettings()) return;
+        if (window.markUnpublished) window.markUnpublished("calendar");
+        setTimeout(() => { if (typeof toast === "function") toast(`${changed} test shoot${changed === 1 ? "" : "s"} on your calendar ${changed === 1 ? "is" : "are"} now a half day (the morning), so the afternoon is free for clients. Press Publish now to show it on the site.`); }, 2500);
+      }
+      localStorage.setItem(FLAG, String(now));
+    } catch (e) { /* try again next time */ }
+  }
+  halveExistingTestShoots();
 
   /* ---- Test shoots per month (v607) -------------------------------------
      The studio says how many test shoots it will do in a month; a client who
