@@ -3877,8 +3877,8 @@ window.WPS_DATA = {
           "status": "confirmed",
           "type": "Selective Collaboration (TFP)",
           "contractVersion": "Not Required",
-          "part": "full",
-          "updatedAt": 1797233276610
+          "part": "am",
+          "updatedAt": 1797575098253
         }
       ],
       "2026-12-12": [
@@ -4015,8 +4015,8 @@ window.WPS_DATA = {
     ],
     "paymentScheduleType": "503020",
     "productionScheduleType": "503020",
-    "updatedAt": 1797574543845,
-    "syncedAt": 1797574543845,
+    "updatedAt": 1797575105782,
+    "syncedAt": 1797575105782,
     "testShootLimits": {
       "default": 3,
       "months": {},
@@ -4135,20 +4135,18 @@ window.WPS_DATA = {
       "id": "pkg_1",
       "name": "Basic Test / Comp Card",
       "price": 6000,
-      "specs": "20 Proof Clicks + 0 Retouched (No RAW files delivered)",
-      "studioFee": 2000
+      "specs": "20 Proof Clicks + 0 Retouched (No RAW files delivered)"
     },
     {
       "id": "pkg_2",
       "name": "Mini Portfolio",
       "price": 8000,
-      "specs": "25 Proof Clicks + 3-5 Retouched Clicks (No RAW files delivered)",
-      "studioFee": 2000
+      "specs": "25 Proof Clicks + 3-5 Retouched Clicks (No RAW files delivered)"
     },
     {
       "id": "pkg_3",
       "name": "Standard Editorial Portfolio",
-      "price": 25005,
+      "price": 25000,
       "specs": "50 Unedited + 8-12 Retouched Clicks (No RAW files delivered)",
       "studioFee": 0
     },
@@ -4163,20 +4161,15 @@ window.WPS_DATA = {
       "id": "pkg_5",
       "name": "High-End Full Day Production",
       "price": 75000,
-      "specs": "Full Gallery + 30+ Retouched Master Assets (No RAW files delivered)"
-    },
-    {
-      "id": "pkg_6",
-      "name": "Custom Package Tier #6",
-      "price": 85000,
-      "specs": "Custom Proofing & Master Retouched Deliverables"
+      "specs": "Full Gallery + 30+ Retouched Master Assets (No RAW files delivered)",
+      "studioFee": 0
     }
   ],
   "TFP_PACKAGE": {
     "name": "Test Shoot / TFP Collaboration",
     "specs": "Full Proofing Gallery + 3 Retouched Master Clicks Per Look (No RAW files delivered)"
   },
-  "HOME_STUDIO_RATE": 3000,
+  "HOME_STUDIO_RATE": 2500,
   "PORTFOLIO_PDF": {
     "enabled": false,
     "price": 300,
@@ -4274,9 +4267,9 @@ window.WPS_DATA = {
   "SETTINGS_AT": {
     "INVITE_CODES": 1795519672632,
     "PROMO_CODES": 1797574527512,
-    "PACKAGES": 1797264720106,
+    "PACKAGES": 1797575090324,
     "TFP_PACKAGE": 1793989181767,
-    "HOME_STUDIO_RATE": 1797571523140,
+    "HOME_STUDIO_RATE": 1797575078647,
     "PORTFOLIO_PDF": 1797356484525,
     "HOME_SLIDESHOW": 1791474369889,
     "BOOK_PICTURES": 1795976589483,
