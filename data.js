@@ -4015,8 +4015,8 @@ window.WPS_DATA = {
     ],
     "paymentScheduleType": "503020",
     "productionScheduleType": "503020",
-    "updatedAt": 1797579563366,
-    "syncedAt": 1797579563366,
+    "updatedAt": 1797582852758,
+    "syncedAt": 1797582852758,
     "testShootLimits": {
       "default": 3,
       "months": {},
@@ -4306,13 +4306,13 @@ window.WPS_DATA = {
         "kind": "model",
         "kindOther": "",
         "rating": 0,
-        "dateLabel": "",
+        "dateLabel": "December 2026",
         "shoot": "Sohit Yaduvanshi",
         "shootId": "mxoxgzqbocm5n6",
         "verified": false,
         "confidential": false,
-        "onHome": false,
-        "updatedAt": 1797579557603
+        "onHome": true,
+        "updatedAt": 1797582846868
       },
       {
         "id": "muc7hd842lqnce",
