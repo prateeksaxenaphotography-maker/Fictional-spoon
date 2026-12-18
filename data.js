@@ -4015,8 +4015,8 @@ window.WPS_DATA = {
     ],
     "paymentScheduleType": "503020",
     "productionScheduleType": "503020",
-    "updatedAt": 1797582852758,
-    "syncedAt": 1797582852758,
+    "updatedAt": 1797589043951,
+    "syncedAt": 1797589043951,
     "testShootLimits": {
       "default": 3,
       "months": {},
@@ -4277,7 +4277,9 @@ window.WPS_DATA = {
     "name": "",
     "area": "Sector 46, Noida",
     "capacity": 3,
-    "finishBy": "7:00 PM"
+    "startBy": "10:00 AM",
+    "finishBy": "7:00 PM",
+    "more": []
   },
   "MEASURE_UNITS": {
     "display": "metric"
@@ -4292,7 +4294,7 @@ window.WPS_DATA = {
     "PORTFOLIO_PDF": 1797356484525,
     "HOME_SLIDESHOW": 1791474369889,
     "BOOK_PICTURES": 1795976589483,
-    "STUDIO": 0,
+    "STUDIO": 1797589037860,
     "MEASURE_UNITS": 1797353484985,
     "HOME_STUDIO_RATE_TFP": 1797264656299
   },
