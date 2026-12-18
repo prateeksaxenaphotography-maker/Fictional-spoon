@@ -4015,8 +4015,8 @@ window.WPS_DATA = {
     ],
     "paymentScheduleType": "503020",
     "productionScheduleType": "503020",
-    "updatedAt": 1797589329594,
-    "syncedAt": 1797589329594,
+    "updatedAt": 1797589575180,
+    "syncedAt": 1797589575180,
     "testShootLimits": {
       "default": 3,
       "months": {},
@@ -4051,9 +4051,14 @@ window.WPS_DATA = {
       "homeStudioDiscount": {
         "type": "free"
       },
+      "startDate": "2027-01-01",
+      "endDate": "2027-12-15",
       "shootFrom": "2027-01-01",
       "shootTo": "2027-12-31",
-      "allowFullMonth": true
+      "allowFullMonth": true,
+      "freeExtras": [
+        "xmxslvdfs0"
+      ]
     }
   ],
   "PROMO_CODES": {
@@ -4232,7 +4237,7 @@ window.WPS_DATA = {
   },
   "HOME_STUDIO_RATE_TFP": 4000,
   "SETTINGS_AT": {
-    "INVITE_CODES": 1797589317652,
+    "INVITE_CODES": 1797589567381,
     "PROMO_CODES": 1797574527512,
     "PACKAGES": 1797575090324,
     "TFP_PACKAGE": 1793989181767,
