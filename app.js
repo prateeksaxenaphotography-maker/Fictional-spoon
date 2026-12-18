@@ -718,30 +718,93 @@ const HOME_STUDIO_NAME = `Home studio, ${HOME_STUDIO_AREA}`;
    rental rates. Everything a client reads about the studio goes through
    studioText(), which turns the archive's words into these; with the
    settings as they were it changes nothing, letter for letter. */
-const STUDIO_DEFAULTS = { kind: "home", name: "", area: HOME_STUDIO_AREA, capacity: 3, finishBy: "7:00 PM" };
+const STUDIO_DEFAULTS = { kind: "home", name: "", area: HOME_STUDIO_AREA, capacity: 3, startBy: "", finishBy: "7:00 PM" };
 const STUDIO_OWN_NAME = "nerdyphotographer.in studio";
-function cleanStudio(s) {
-  if (!s || typeof s !== "object") return null;
-  const str = (v, max) => String(v == null ? "" : v).replace(/[<>]/g, "").replace(/\s+/g, " ").trim().slice(0, max);
-  const cap = Math.round(Number(s.capacity));
-  const finish = str(s.finishBy, 12).toUpperCase().replace(/\s*(AM|PM)$/, " $1");
+/* More than one space (Dec 2026, the owner: "both locations can have different start and end timings or can have the
+   same ... we can also add more spaces ... each location will have its own cost but that needs to be ticked to make it
+   visible on booking page", and "i dont have a studio space so i dont want to make it live as of now").
+   The first space is the studio exactly as it always was; the others are listed in `more`. An added space is CLOSED
+   until the studio ticks it open: closed, it is kept for the studio and shown to no client. Its own cost only counts
+   once ticked, and then it stands in for the studio fee at that space. */
+const MAX_MORE_SPACES = 5;
+const TIME12_RE = /^(1[0-2]|[1-9]):[0-5]\d (AM|PM)$/;
+const cleanTime12 = (v) => { const t = String(v == null ? "" : v).trim().toUpperCase().replace(/\s*(AM|PM)$/, " $1").slice(0, 12); return TIME12_RE.test(t) ? t : ""; };
+const cleanMoney = (v) => { if (v === null || v === undefined || v === "") return null; const n = Math.round(Number(v)); return Number.isFinite(n) && n >= 0 && n <= 1000000 ? n : null; };
+const studioStr = (v, max) => String(v == null ? "" : v).replace(/[<>]/g, "").replace(/\s+/g, " ").trim().slice(0, max);
+const studioCap = (v) => { const n = Math.round(Number(v)); return Number.isFinite(n) && n >= 2 && n <= 50 ? n : STUDIO_DEFAULTS.capacity; };
+// One added space, cleaned; `seen` keeps the ids apart.
+function cleanSpace(m, seen = new Set()) {
+  if (!m || typeof m !== "object") return null;
+  let id = String(m.id || "").replace(/[^a-z0-9]/gi, "").slice(0, 24);
+  if (id.length < 3 || id === "main" || seen.has(id)) id = "s" + Math.random().toString(36).slice(2, 9);
+  seen.add(id);
   return {
-    kind: s.kind === "own" ? "own" : "home",
-    name: str(s.name, 60),
-    area: str(s.area, 80) || STUDIO_DEFAULTS.area,
-    capacity: Number.isFinite(cap) && cap >= 2 && cap <= 50 ? cap : STUDIO_DEFAULTS.capacity,
-    finishBy: /^(1[0-2]|[1-9]):[0-5]\d (AM|PM)$/.test(finish) ? finish : STUDIO_DEFAULTS.finishBy
+    id,
+    kind: m.kind === "home" ? "home" : "own",
+    name: studioStr(m.name, 60),
+    area: studioStr(m.area, 80) || STUDIO_DEFAULTS.area,
+    capacity: studioCap(m.capacity),
+    sameHours: m.sameHours !== false,
+    startBy: cleanTime12(m.startBy),
+    finishBy: cleanTime12(m.finishBy) || STUDIO_DEFAULTS.finishBy,
+    cost: cleanMoney(m.cost),
+    costTfp: cleanMoney(m.costTfp),
+    showCost: m.showCost === true,
+    open: m.open === true
   };
 }
-function getStudio() {
+function cleanStudio(s) {
+  if (!s || typeof s !== "object") return null;
+  const seen = new Set();
+  return {
+    kind: s.kind === "own" ? "own" : "home",
+    name: studioStr(s.name, 60),
+    area: studioStr(s.area, 80) || STUDIO_DEFAULTS.area,
+    capacity: studioCap(s.capacity),
+    startBy: cleanTime12(s.startBy),
+    finishBy: cleanTime12(s.finishBy) || STUDIO_DEFAULTS.finishBy,
+    more: (Array.isArray(s.more) ? s.more : []).slice(0, MAX_MORE_SPACES).map((m) => cleanSpace(m, seen)).filter(Boolean)
+  };
+}
+/* Spaces the studio has added but not opened. They stay on this computer and are never published: nothing about a space
+   that is not open reaches the live site. Opening one moves it into the studio's published list. */
+function getStudioDrafts() {
+  try {
+    const list = JSON.parse(studioLocal("wps_studio_drafts") || "[]");
+    const seen = new Set();
+    return (Array.isArray(list) ? list : []).slice(0, MAX_MORE_SPACES).map((m) => cleanSpace(m, seen)).filter(Boolean).map((m) => ({ ...m, open: false }));
+  } catch (e) { return []; }
+}
+window.getStudioDrafts = getStudioDrafts;
+window.cleanSpace = cleanSpace;
+window.MAX_MORE_SPACES = MAX_MORE_SPACES;
+/* The studio as saved (the first space, with the others in `more`), before any one space is picked. */
+function getStudioRoot() {
   try { const saved = cleanStudio(JSON.parse(studioLocal("wps_studio") || "null")); if (saved) return saved; } catch (e) {}
-  return cleanStudio(window.WPS_DATA && window.WPS_DATA.STUDIO) || { ...STUDIO_DEFAULTS };
+  return cleanStudio(window.WPS_DATA && window.WPS_DATA.STUDIO) || cleanStudio({ ...STUDIO_DEFAULTS });
+}
+// One added space as a studio of its own, the shape every studio reader expects.
+function spaceAsStudio(sp, root) {
+  return { kind: sp.kind, name: sp.name, area: sp.area, capacity: sp.capacity,
+    startBy: sp.sameHours ? root.startBy : sp.startBy, finishBy: sp.sameHours ? root.finishBy : sp.finishBy,
+    id: sp.id, cost: sp.cost, costTfp: sp.costTfp, showCost: sp.showCost, open: sp.open, sameHours: sp.sameHours, more: [] };
+}
+// The spaces a client may pick: the first space always, an added one only once it is open and named.
+function openStudioSpaces(root = getStudioRoot()) {
+  return [{ ...root, id: "main", more: [] }, ...root.more.filter((m) => m.open && m.name).map((m) => spaceAsStudio(m, root))];
+}
+/* The space the booking page is booking at, when the client has picked one; otherwise the first, which is the studio as
+   every page has always known it. Only the booking page sets it, and only to a space that is open. */
+function getStudio() {
+  const root = getStudioRoot(), id = window.__bookingSpaceId;
+  if (id && id !== "main") { const sp = root.more.find((m) => m.id === id && m.open && m.name); if (sp) return spaceAsStudio(sp, root); }
+  return root;
 }
 // "Home studio" / "nerdyphotographer.in studio", or the name the studio gave it.
 const studioName = (st = getStudio()) => st.name || (st.kind === "own" ? STUDIO_OWN_NAME : "Home studio");
 // "Home studio, Sector 46, Noida": how the venue is named on the booking page.
 const studioLabel = (st = getStudio()) => `${studioName(st)}, ${st.area}`;
-const studioIsArchive = (st = getStudio()) => st.kind === "home" && st.area === HOME_STUDIO_AREA && st.capacity === 3 && st.finishBy === "7:00 PM";
+const studioIsArchive = (st = getStudio()) => st.kind === "home" && st.area === HOME_STUDIO_AREA && st.capacity === 3 && st.finishBy === "7:00 PM" && !st.startBy;
 const NUMBER_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
 /* The archive's words about the home studio, said of the studio as it is now:
    its area, room limit and finishing time, and — for a studio space of its
@@ -774,15 +837,36 @@ function studioText(text, st = getStudio()) {
     .replace(/capped at 3 people in total, and that 3 counts/g, `capped at ${n} people in total, and that ${n} counts`)
     .replace(/capped at 3 people/g, `capped at ${n} people`)
     .replace(/\bthree people\b/g, `${word} people`)
-    .replace(/7:00 PM/g, st.finishBy);
+    .replace(/7:00 PM/g, st.finishBy)
+    // The earliest a session may begin, said where the clause already speaks of the latest it may end.
+    .replace(/(and by (?:<strong>)?[0-9:]+ [AP]M(?:<\/strong>)? at the [^.<]*\.)( Notifying a delay)/, (m, a, b) => st.startBy ? `${a} Sessions there begin no earlier than ${st.startBy}.${b}` : m);
 }
 // Whether a venue as written (an invite's locked location) is the studio: its
 // name now, or the archive's "home studio" wording an older invite carries.
 function isStudioVenue(v, st = getStudio()) {
   const t = String(v || "").trim().toLowerCase();
   if (!t) return false;
-  return t === HOME_STUDIO_NAME.toLowerCase() || t === studioLabel(st).toLowerCase() || /home studio/.test(t) || (st.kind === "own" && t.includes(studioName(st).toLowerCase()));
+  if (t === HOME_STUDIO_NAME.toLowerCase() || t === studioLabel(st).toLowerCase() || /home studio/.test(t) || (st.kind === "own" && t.includes(studioName(st).toLowerCase()))) return true;
+  return openStudioSpaces().some((sp) => t === studioLabel(sp).toLowerCase());
 }
+// "9:00 AM – 7:00 PM", or "by 7:00 PM" when no earliest time is set.
+const studioHoursWords = (st = getStudio()) => st.startBy ? `${st.startBy} – ${st.finishBy}` : `finish by ${st.finishBy}`;
+// Minutes after midnight of "9:00 AM", or null.
+const time12Minutes = (v) => { const m = String(v || "").match(/^(\d{1,2}):(\d{2}) (AM|PM)$/); if (!m) return null; return (Number(m[1]) % 12) * 60 + Number(m[2]) + (m[3] === "PM" ? 720 : 0); };
+/* A space's own cost, when the studio has ticked it to count: it stands in for the studio fee at that space. A test shoot
+   has its own figure and, left blank, follows the one for paid shoots. The first space has none: its fee is the one
+   set under Prices (and on each package). */
+function spaceOwnCost(st = getStudio(), forTestShoot = false) {
+  if (!st || !st.id || st.id === "main" || !st.showCost) return null;
+  const n = forTestShoot && st.costTfp !== null && st.costTfp !== undefined ? st.costTfp : st.cost;
+  return n === null || n === undefined ? null : n;
+}
+window.studioHoursWords = studioHoursWords;
+window.time12Minutes = time12Minutes;
+window.spaceOwnCost = spaceOwnCost;
+window.openStudioSpaces = openStudioSpaces;
+window.getStudioRoot = getStudioRoot;
+window.setBookingSpace = (id) => { window.__bookingSpaceId = id && id !== "main" ? String(id) : ""; };
 window.isStudioVenue = isStudioVenue;
 window.getStudio = getStudio;
 window.cleanStudio = cleanStudio;
@@ -838,6 +922,8 @@ window.packageStudioFee = function(pkg) {
 };
 window.getHomeStudioRateFor = function(pkg, forTestShoot) {
   if (!forTestShoot) { const own = window.packageStudioFee(pkg); if (own !== null) return own; }
+  const spaceCost = spaceOwnCost(getStudio(), forTestShoot);
+  if (spaceCost !== null) return spaceCost;
   return getHomeStudioRate(forTestShoot);
 };
 // The package a booking form's "Budget / package" box has chosen, by the exact option it wrote, then by name.
@@ -4153,7 +4239,9 @@ window.resolveContractArchive = function(version) {
     // shoot: it leads to the models' cards on one of those pages (v440).
     const uploadLi = $("#navUploadLi"), bookLi = $("#navBookLi"), workshopLi = $("#navWorkshopLi"), calendarLi = $("#navCalendarLi");
     if (uploadLi) uploadLi.style.display = active ? "block" : "none";
-    if (bookLi) bookLi.style.display = active ? "none" : "block";
+    // Shown in Admin Mode too (Dec 2026, the owner): the studio checks the page
+    // clients see. "Upload" sits above it, so nothing else moves.
+    if (bookLi) bookLi.style.display = "block";
     if (workshopLi) workshopLi.style.display = "block"; // Always show Workshop in nav
     if (calendarLi) calendarLi.style.display = active ? "block" : "none";
     const bookBuilderLi = $("#navBookBuilderLi");
@@ -4802,8 +4890,8 @@ window.resolveContractArchive = function(version) {
     // A testimonial can be kept off the home page without being unpublished —
     // the studio's own switch. Everything published before that switch
     // existed counts as "yes", which is what it has always done.
-    const shuffledT = shuffleArray(allT.filter((t) => t.onHome !== false));
-    const homeT = shuffledT.slice(0, 5);
+    // All of them, in a new order each visit: the strip turns through them (startTestimonialRotor), a few at a time.
+    const homeT = shuffleArray(allT.filter((t) => t.onHome !== false));
     return `
       <section class="hero ${heroSrc ? "hero-shot" : "hero-mono hero-brand"}">
         ${heroSrc ? `
@@ -4887,9 +4975,9 @@ window.resolveContractArchive = function(version) {
             <h2>Testimonials &amp; Trust</h2>
           </div>
         </div>
-        <div class="tm-grid">${homeT.map(testimonialCard).join("")}</div>
+        <div class="tm-rotor" id="tmRotor" aria-roledescription="carousel" aria-label="Client reactions"><div class="tm-grid">${homeT.map((t, i) => testimonialCard(t, i).replace('class="tm-card reveal"', 'class="tm-card"')).join("")}</div></div>
         <div class="tm-home-foot reveal">
-          <a href="/testimonials/" data-link class="btn btn-dark">${allT.length > 5 ? `View all ${allT.length} testimonials` : "Read the testimonials"} →</a>
+          <a href="/testimonials/" data-link class="btn btn-dark">${allT.length > 3 ? `View all ${allT.length} testimonials` : "Read the testimonials"} →</a>
           <a href="/#tmHomeWrite" data-link class="btn btn-ghost">Write one →</a>
         </div>
         <!-- The short form: a visitor can write one here without leaving the page. -->
@@ -8900,6 +8988,8 @@ window.resolveContractArchive = function(version) {
     raw = raw.replace(/\/index\.html$/, "").replace(/^\//, "").replace(/\/$/, "");
     const parts = raw.split("/").filter(Boolean);
     const key = parts[0] || "";
+    // The studio space a client picked belongs to the booking page alone; every other page speaks of the studio as it is.
+    if (key !== "book") window.__bookingSpaceId = "";
 
     // Both prefixes are built at deploy by build-seo.mjs. /licence/ is the
     // address every photograph names as its terms (the `license` property in
@@ -9072,6 +9162,7 @@ window.resolveContractArchive = function(version) {
       if (!keep) {
         view.innerHTML = html;
         startHeroSlideshow(view);
+        startTestimonialRotor(view);
         view.dataset.showing = staticPath && STATIC_PAGES.get(staticPath) ? staticPath : "";
       }
       // Inject a lightweight "back" link at the top of every inner page's
@@ -9417,6 +9508,78 @@ window.resolveContractArchive = function(version) {
       await load(slides[next]);
       slides[at].classList.remove("is-on"); slides[next].classList.add("is-on"); at = next;
       upcoming = pickOther(at); load(slides[upcoming]);
+    }, ms);
+  }
+
+  /* The home page's testimonials turn the way the photos do (the owner: "multiple testimonials should come ... it can
+     change as well ... like images get slideshow"). A few are on show at once, as many as fit the screen, and every
+     few seconds the next few fade in. It waits while someone is reading (the pointer or the keyboard is on it) or the
+     tab is hidden, is still for anyone who asks their device for less motion, and puts back a plain grid when there
+     are no more testimonials than fit. The dots under it show where it is and let anyone move it by hand. */
+  const TM_ROTATE_SECONDS = 8;
+  let tmRotorTimer = null;
+  function startTestimonialRotor(root) {
+    clearInterval(tmRotorTimer); tmRotorTimer = null;
+    const rotor = root && root.querySelector("#tmRotor");
+    if (!rotor || rotor.dataset.ready === "1") return;
+    const grid = rotor.querySelector(".tm-grid");
+    const cards = grid ? [...grid.querySelectorAll(":scope > .tm-card")] : [];
+    if (cards.length < 2) return;
+    rotor.dataset.ready = "1";
+    // Asked for less motion: nothing turns, so show the first few as the page always did.
+    if (prefersReduced) { cards.slice(5).forEach((c) => c.remove()); return; }
+    const perView = () => (window.innerWidth >= 1000 ? 3 : window.innerWidth >= 640 ? 2 : 1);
+    let k = 0, at = 0, slides = [], dots = [];
+    // The strip is as tall as the turn on show (and grows or shrinks smoothly to the next), so a short one is not left
+    // standing in the room a long one needs.
+    const fit = () => { const stage = rotor.querySelector(".tm-stage"), sl = slides[at]; if (stage && sl) stage.style.height = `${sl.offsetHeight}px`; };
+    const show = (i) => {
+      if (!slides.length) return;
+      at = (i + slides.length) % slides.length;
+      slides.forEach((sl, j) => { const on = j === at; sl.classList.toggle("is-on", on); sl.setAttribute("aria-hidden", on ? "false" : "true"); });
+      dots.forEach((d, j) => { if (j === at) d.setAttribute("aria-current", "true"); else d.removeAttribute("aria-current"); });
+      fit();
+    };
+    const build = () => {
+      k = perView();
+      rotor.querySelectorAll(".tm-clone").forEach((n) => n.remove());
+      if (cards.length <= k) { // all of them fit: a plain grid, nothing to turn
+        slides = []; dots = [];
+        rotor.replaceChildren(grid); grid.replaceChildren(...cards);
+        return;
+      }
+      const groups = [];
+      for (let i = 0; i < cards.length; i += k) {
+        const group = cards.slice(i, i + k);
+        // The last few are filled out from the first, so every turn shows the same number.
+        for (let j = 0; group.length < k; j++) { const c = cards[j].cloneNode(true); c.classList.add("tm-clone"); group.push(c); }
+        groups.push(group);
+      }
+      const stage = document.createElement("div");
+      stage.className = "tm-stage";
+      stage.style.setProperty("--k", String(k));
+      slides = groups.map((group) => { const sl = document.createElement("div"); sl.className = "tm-slide"; sl.append(...group); stage.append(sl); return sl; });
+      const nav = document.createElement("div");
+      nav.className = "tm-dots";
+      dots = slides.map((_, j) => { const d = document.createElement("button"); d.type = "button"; d.className = "tm-dot"; d.setAttribute("aria-label", `Show testimonials ${j + 1} of ${slides.length}`); d.addEventListener("click", (e) => { show(j); if (e.detail > 0) d.blur(); }); nav.append(d); return d; });
+      rotor.replaceChildren(stage, nav);
+      show(Math.min(at, slides.length - 1));
+    };
+    build();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+    let lastK = k, resizing = 0;
+    window.addEventListener("resize", function onResize() {
+      if (!document.contains(rotor)) { window.removeEventListener("resize", onResize); return; }
+      clearTimeout(resizing);
+      resizing = setTimeout(() => { if (perView() !== lastK) { lastK = perView(); at = 0; build(); } else fit(); }, 200);
+    });
+    const ms = TM_ROTATE_SECONDS * 1000;
+    tmRotorTimer = setInterval(() => {
+      if (!document.contains(rotor)) { clearInterval(tmRotorTimer); tmRotorTimer = null; return; }
+      if (document.hidden || slides.length < 2) return;
+      // Still while someone is reading it.
+      if (rotor.matches(":hover") || rotor.contains(document.activeElement)) return;
+      show(at + 1);
     }, ms);
   }
 

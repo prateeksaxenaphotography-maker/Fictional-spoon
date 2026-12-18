@@ -341,6 +341,185 @@ window.freeExtrasBoxNames = function(prefix) {
 };
 
 
+/* ---- Your studio: one space, or several (Dec 2026) ----
+   The first space is the studio as it has always been. More can be added, each with its own name, area, room size and
+   hours, and its own cost. An added space starts CLOSED: it is kept on this computer and shown to no client until it is
+   ticked open and published ("i dont have a studio space so i dont want to make it live as of now for clients to
+   book"). A cost counts only once its own tick is on, and then it stands in for the studio fee at that space. */
+window.yourStudioSpaceHtml = function (sp, index) {
+  const e = (x) => String(x == null ? "" : x).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" })[c]);
+  const t24 = (s) => { const m = /^(\d{1,2}):(\d\d) (AM|PM)$/.exec(s || ""); if (!m) return ""; let h = +m[1] % 12; if (m[3] === "PM") h += 12; return `${String(h).padStart(2, "0")}:${m[2]}`; };
+  const main = index === 0;
+  const first = window.getStudioRoot();
+  const hoursOf = (sp.sameHours && !main) ? first : sp;
+  const num = (v) => (v === null || v === undefined ? "" : v);
+  const note = "font-size: var(--font-xs); color: var(--ink-soft); line-height: 1.45;";
+  const kindControl = main
+    ? `<div role="radiogroup" aria-label="What the studio is" style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px;">${[["home", "A home studio", "Your home. The contract says it is a private residence, and the full address is shared only once a booking is confirmed."], ["own", "A studio space of your own", "Named below in place of “home studio”. The private-residence lines are left out."]].map(([k, title, text]) => `<label class="studio-kind" style="flex: 1 1 220px; display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; background: var(--bone);"><input type="radio" class="sp-kind" name="spKind_main" value="${k}" ${sp.kind === k ? "checked" : ""} style="margin-top: 3px;" /><span><strong style="display: block; font-size: var(--font-sm);">${title}</strong><span style="${note}">${text}</span></span></label>`).join("")}</div>`
+    : `<label class="field" style="margin: 0 0 12px; max-width: 360px;"><span>What it is</span><select class="sp-kind"><option value="own" ${sp.kind === "own" ? "selected" : ""}>A studio space of your own</option><option value="home" ${sp.kind === "home" ? "selected" : ""}>A home studio</option></select></label>`;
+  const status = main ? `<span class="sp-badge" style="${note} font-weight: 700;">Open to clients</span>`
+    : `<span class="sp-badge" style="${note} font-weight: 700; color: ${sp.open ? "#059669" : "#b45309"};">${sp.open ? "Open to clients" : "Closed — clients cannot see this"}</span>`;
+  return `<div class="studio-space" data-space="${e(main ? "main" : sp.id)}" style="${main ? "" : "margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line);"}">
+    <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 8px;">
+      <strong style="font-size: var(--font-sm);">${main ? "The studio" : `Another space`}</strong>
+      <span style="display: flex; align-items: center; gap: 12px;">${status}${main ? "" : `<button type="button" class="admin-cal-btn sp-remove" style="padding: 4px 10px;">Remove</button>`}</span>
+    </div>
+    ${kindControl}
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px 14px; align-items: end;">
+      <label class="field" style="margin: 0;"><span>Its name</span><input type="text" class="sp-name" maxlength="60" value="${e(sp.name)}" placeholder="${sp.kind === "own" || !main ? "e.g. nerdyphotographer.in studio" : "Home studio"}" /></label>
+      <label class="field" style="margin: 0;"><span>Area shown on the site</span><input type="text" class="sp-area" maxlength="80" value="${e(sp.area)}" placeholder="e.g. Sector 46, Noida" /></label>
+      <label class="field" style="margin: 0;"><span>People the room holds, you included</span><input type="number" class="sp-cap" min="2" max="50" step="1" value="${sp.capacity}" /></label>
+    </div>
+    ${main ? "" : `<label style="display: flex; gap: 8px; align-items: center; margin: 12px 0 0; font-size: var(--font-sm); cursor: pointer;"><input type="checkbox" class="sp-same" ${sp.sameHours ? "checked" : ""} /> Same hours as the first space</label>`}
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px 14px; align-items: end; margin-top: 10px;">
+      <label class="field" style="margin: 0;"><span>Sessions start from <span style="font-weight: 400; margin-left: 6px;">(optional)</span></span><input type="time" class="sp-start" value="${t24(hoursOf.startBy)}" ${!main && sp.sameHours ? "disabled" : ""} style="height: 42px; box-sizing: border-box;" /></label>
+      <label class="field" style="margin: 0;"><span>Sessions finish by</span><input type="time" class="sp-finish" value="${t24(hoursOf.finishBy) || "19:00"}" ${!main && sp.sameHours ? "disabled" : ""} style="height: 42px; box-sizing: border-box;" /></label>
+    </div>
+    <p style="${note} margin: 6px 0 0;">${main ? "The area only — never a street or flat number. The full address goes to a client once their booking is confirmed. " : ""}On the booking page a client cannot choose a session that begins before the start time or ends after the finish time. Leave the start empty for no earliest time.</p>
+    ${main ? `<p style="${note} margin: 8px 0 0;">The studio fee for this space is set under <strong>Prices &amp; codes</strong>.</p>` : `
+    <div style="margin-top: 12px; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--bone);">
+      <strong style="font-size: var(--font-sm);">Its own cost</strong>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px 14px; align-items: end; margin-top: 8px;">
+        <label class="field" style="margin: 0;"><span>For paid shoots (₹)</span><input type="number" class="sp-cost" min="0" step="500" value="${num(sp.cost)}" placeholder="e.g. 3000" /></label>
+        <label class="field" style="margin: 0;"><span>For test shoots (₹)</span><input type="number" class="sp-cost-tfp" min="0" step="500" value="${num(sp.costTfp)}" placeholder="blank = same" /></label>
+      </div>
+      <label style="display: flex; gap: 8px; align-items: flex-start; margin: 10px 0 0; font-size: var(--font-sm); cursor: pointer;"><input type="checkbox" class="sp-showcost" ${sp.showCost ? "checked" : ""} style="margin-top: 3px;" /> <span>Use this cost and show it on the booking page<br><span style="${note}">Ticked, the cost replaces the studio fee at this space (a package's own studio fee still comes first). Not ticked, the cost is only kept here. A test shoot is paid in full before the shoot day.</span></span></label>
+    </div>
+    <label style="display: flex; gap: 8px; align-items: flex-start; margin: 14px 0 0; font-size: var(--font-sm); cursor: pointer; font-weight: 700;"><input type="checkbox" class="sp-open" ${sp.open ? "checked" : ""} style="margin-top: 3px;" /> <span>Open to clients on the booking page<br><span style="${note} font-weight: 400;">Off: this space stays on this computer and nothing about it is published. Clients see it only once this is ticked, saved and published.</span></span></label>`}
+    <div class="sp-preview" aria-live="polite" style="margin-top: 12px; padding: 12px 14px; border-radius: 10px; background: var(--paper); border: 1px dashed var(--line); font-size: var(--font-xs); line-height: 1.55;">${window.yourStudioPreview(sp, hoursOf)}</div>
+  </div>`;
+};
+window.yourStudioPreview = function (sp, hoursOf) {
+  const e = (x) => String(x == null ? "" : x).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" })[c]);
+  const st = { kind: sp.kind, name: sp.name, area: sp.area || window.STUDIO_DEFAULTS.area, capacity: sp.capacity, startBy: hoursOf.startBy || "", finishBy: hoursOf.finishBy || "7:00 PM", more: [] };
+  return `${window.studioPreviewHtml(st)}<br><strong>Hours:</strong> ${e(st.startBy ? `${st.startBy} – ${st.finishBy}` : `no earliest time, finish by ${st.finishBy}`)}`;
+};
+window.yourStudioHtml = function () {
+  const root = window.getStudioRoot();
+  const spaces = [root, ...root.more, ...window.getStudioDrafts()];
+  const room = spaces.length - 1 < window.MAX_MORE_SPACES;
+  return `<div class="admin-panel-head">Your studio</div>
+    <p style="font-size: var(--font-xs); color: var(--ink-soft); margin: 8px 0 12px;">Where a shoot happens when a client chooses the studio. Its name and area appear on the booking page, in the quote and in the contract a client agrees to. Contracts already agreed keep the words they were agreed with. You can add more spaces; each keeps its own hours and cost, and stays hidden from clients until you open it.</p>
+    <div id="studioSpaces">${spaces.map((sp, i) => window.yourStudioSpaceHtml(sp, i)).join("")}</div>
+    <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 16px;">
+      <button type="button" class="admin-cal-btn" id="spacesAddBtn" ${room ? "" : "disabled"}>+ Add another space</button>
+      <button type="button" class="admin-cal-btn" id="spacesSaveBtn" style="font-weight: 800;">Save studio details</button>
+      <span id="spacesSaved" role="status" aria-live="polite" style="font-size: var(--font-xs); color: var(--ink-soft);">Then publish to put it on the site.</span>
+    </div>`;
+};
+// Reads the spaces on screen into { first, more[], drafts[] }, or a sentence saying what is wrong.
+window.readYourStudio = function () {
+  const host = document.getElementById("your-studio");
+  if (!host) return { error: "The studio form is not on this page." };
+  const to12 = (v) => { const m = /^(\d{1,2}):(\d\d)$/.exec(v || ""); if (!m) return ""; const h = +m[1]; return `${h % 12 || 12}:${m[2]} ${h >= 12 ? "PM" : "AM"}`; };
+  const money = (el) => { const raw = ((el && el.value) || "").trim(); if (raw === "") return { v: null }; const n = Number(raw); return Number.isFinite(n) && n >= 0 ? { v: Math.round(n) } : { bad: true }; };
+  const blocks = [...host.querySelectorAll(".studio-space")];
+  const q = (b, s) => b.querySelector(s);
+  const mainBlock = blocks.find((b) => b.dataset.space === "main");
+  const prev = window.getStudioRoot();
+  const first = {
+    kind: (q(mainBlock, ".sp-kind:checked") || {}).value === "own" ? "own" : "home",
+    name: q(mainBlock, ".sp-name").value,
+    area: q(mainBlock, ".sp-area").value,
+    capacity: q(mainBlock, ".sp-cap").value,
+    startBy: to12(q(mainBlock, ".sp-start").value),
+    finishBy: to12(q(mainBlock, ".sp-finish").value) || prev.finishBy
+  };
+  const firstClean = window.cleanStudio({ ...first, more: [] });
+  const more = [], drafts = [], labels = new Set([window.studioLabel(firstClean).toLowerCase()]);
+  let n = 0;
+  for (const b of blocks.filter((x) => x !== mainBlock)) {
+    n++;
+    const nm = q(b, ".sp-name").value.trim();
+    const open = q(b, ".sp-open").checked, showCost = q(b, ".sp-showcost").checked;
+    const cost = money(q(b, ".sp-cost")), costTfp = money(q(b, ".sp-cost-tfp"));
+    if (cost.bad || costTfp.bad) return { error: `Space ${n + 1}: a cost must be a number, or empty.` };
+    if (showCost && cost.v === null) return { error: `Space ${n + 1}: type its cost for paid shoots, or untick “Use this cost and show it”.` };
+    if (open && !nm) return { error: `Space ${n + 1}: give it a name before opening it to clients.` };
+    const sameHours = q(b, ".sp-same").checked;
+    const sp = window.cleanSpace({
+      id: b.dataset.space, kind: q(b, ".sp-kind").value, name: nm, area: q(b, ".sp-area").value, capacity: q(b, ".sp-cap").value,
+      sameHours, startBy: sameHours ? "" : to12(q(b, ".sp-start").value), finishBy: sameHours ? "" : to12(q(b, ".sp-finish").value),
+      cost: cost.v, costTfp: costTfp.v, showCost, open
+    });
+    if (nm) {
+      const label = window.studioLabel(sp).toLowerCase();
+      if (labels.has(label)) return { error: `Space ${n + 1}: another space already has the name and area “${window.studioLabel(sp)}”. Change one of them.` };
+      labels.add(label);
+    }
+    (open ? more : drafts).push(sp);
+  }
+  return { first, more, drafts };
+};
+window.saveYourStudio = function () {
+  const say = (t, ok) => { const el = document.getElementById("spacesSaved"); if (el) { el.textContent = t; el.style.color = ok ? "#059669" : "#b45309"; } if (window.toast) window.toast(t); };
+  const r = window.readYourStudio();
+  if (r.error) { say(r.error, false); return false; }
+  const next = window.cleanStudio({ ...r.first, more: r.more });
+  try {
+    localStorage.setItem("wps_studio", JSON.stringify(next));
+    localStorage.setItem("wps_studio_drafts", JSON.stringify(r.drafts));
+  } catch (err) { say("Not saved: this browser's storage for the site is full.", false); return false; }
+  window.stampSetting("wps_studio");
+  const nOpen = next.more.length, nClosed = r.drafts.length;
+  const msg = `✓ Saved on this computer. ${nOpen ? `${nOpen} extra space${nOpen === 1 ? " is" : "s are"} open to clients once you press Publish now. ` : "Press Publish now to show a change on the site. "}${nClosed ? `${nClosed} closed space${nClosed === 1 ? " stays" : "s stay"} on this computer only and ${nClosed === 1 ? "is" : "are"} never published.` : ""}`.trim();
+  const host = document.getElementById("your-studio");
+  if (host) host.innerHTML = window.yourStudioHtml();
+  say(msg, true);
+  return true;
+};
+window.wireYourStudio = function () {
+  const host = document.getElementById("your-studio");
+  if (!host || host.dataset.wired === "1") return;
+  host.dataset.wired = "1";
+  const to12 = (v) => { const m = /^(\d{1,2}):(\d\d)$/.exec(v || ""); if (!m) return ""; const h = +m[1]; return `${h % 12 || 12}:${m[2]} ${h >= 12 ? "PM" : "AM"}`; };
+  const repaint = (b) => {
+    if (!b) return;
+    const q = (s) => b.querySelector(s), main = b.dataset.space === "main";
+    const mainBlock = host.querySelector('.studio-space[data-space="main"]');
+    const same = main ? false : q(".sp-same").checked;
+    // "Same hours": the fields show, and follow, the first space's.
+    if (!main) {
+      const from = same ? mainBlock : b;
+      if (same) { q(".sp-start").value = mainBlock.querySelector(".sp-start").value; q(".sp-finish").value = mainBlock.querySelector(".sp-finish").value; }
+      q(".sp-start").disabled = same; q(".sp-finish").disabled = same;
+      const open = q(".sp-open").checked, badge = q(".sp-badge");
+      if (badge) { badge.textContent = open ? "Open to clients" : "Closed — clients cannot see this"; badge.style.color = open ? "#059669" : "#b45309"; }
+    }
+    const kindEl = main ? q(".sp-kind:checked") : q(".sp-kind");
+    const st = { kind: kindEl && kindEl.value === "own" ? "own" : "home", name: q(".sp-name").value.trim(), area: q(".sp-area").value.trim(), capacity: Number(q(".sp-cap").value) || 3, startBy: to12(q(".sp-start").value), finishBy: to12(q(".sp-finish").value) };
+    const clean = window.cleanStudio({ ...st, more: [] });
+    const box = q(".sp-preview");
+    if (box && clean) box.innerHTML = window.yourStudioPreview(clean, { startBy: st.startBy, finishBy: st.finishBy || clean.finishBy });
+    if (main) host.querySelectorAll('.studio-space:not([data-space="main"])').forEach((x) => { if (x !== b && x.querySelector(".sp-same").checked) repaint(x); });
+  };
+  host.addEventListener("input", (e) => repaint(e.target.closest(".studio-space")));
+  host.addEventListener("change", (e) => repaint(e.target.closest(".studio-space")));
+  host.addEventListener("click", (e) => {
+    if (e.target.closest("#spacesSaveBtn")) { window.saveYourStudio(); return; }
+    if (e.target.closest("#spacesAddBtn")) {
+      const list = host.querySelector("#studioSpaces");
+      if (list.querySelectorAll(".studio-space").length - 1 >= window.MAX_MORE_SPACES) return;
+      const fresh = window.cleanSpace({ kind: "own", name: "", area: window.getStudioRoot().area, capacity: 3, sameHours: true, open: false });
+      list.insertAdjacentHTML("beforeend", window.yourStudioSpaceHtml(fresh, 1));
+      const added = list.lastElementChild;
+      if (list.querySelectorAll(".studio-space").length - 1 >= window.MAX_MORE_SPACES) host.querySelector("#spacesAddBtn").disabled = true;
+      const say = document.getElementById("spacesSaved"); if (say) { say.textContent = "New space added below. It stays closed to clients. Press Save studio details to keep it."; say.style.color = "#b45309"; }
+      added.querySelector(".sp-name")?.focus();
+      return;
+    }
+    const rm = e.target.closest(".sp-remove");
+    if (rm) {
+      const b = rm.closest(".studio-space"), nm = (b.querySelector(".sp-name").value || "this space").trim();
+      if (!confirm(`Remove ${nm}? It goes when you press Save studio details.`)) return;
+      b.remove();
+      const add = host.querySelector("#spacesAddBtn"); if (add) add.disabled = false;
+      const say = document.getElementById("spacesSaved"); if (say) { say.textContent = "Removed. Press Save studio details to keep the change."; say.style.color = "#b45309"; }
+    }
+  });
+};
+
+
 /* ---- promo CRUD ---- */
 
 window.addNewAdminPromoCode = function() {
@@ -4695,31 +4874,7 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
              read by the booking page, the quote, the policies, the contract box
              and the booking emails through studioText(). Saved here, published
              with the rates. A contract already agreed keeps its own words. -->
-        ${(() => {
-          const st = window.getStudio();
-          const t24 = (s) => { const m = /^(\d{1,2}):(\d\d) (AM|PM)$/.exec(s || ""); if (!m) return "19:00"; let h = +m[1] % 12; if (m[3] === "PM") h += 12; return `${String(h).padStart(2, "0")}:${m[2]}`; };
-          const card = (k, title, note) => `<label class="studio-kind" style="flex: 1 1 220px; display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; background: var(--bone);"><input type="radio" name="studioKind" value="${k}" ${st.kind === k ? "checked" : ""} style="margin-top: 3px;" /><span><strong style="display: block; font-size: var(--font-sm);">${title}</strong><span style="font-size: var(--font-xs); color: var(--ink-soft); line-height: 1.45;">${note}</span></span></label>`;
-          return `<div class="admin-panel" id="your-studio">
-          <div class="admin-panel-head">Your studio</div>
-          <p style="font-size: var(--font-xs); color: var(--ink-soft); margin: 8px 0 12px;">Where a shoot happens when a client chooses the studio. Its name and area appear on the booking page, in the quote and in the contract a client agrees to. Contracts already agreed keep the words they were agreed with.</p>
-          <div role="radiogroup" aria-label="What the studio is" style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px;">
-            ${card("home", "A home studio", "Your home. The contract says it is a private residence, and the full address is shared only once a booking is confirmed.")}
-            ${card("own", "A studio space of your own", "Named below in place of “home studio”. The private-residence lines are left out.")}
-          </div>
-          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px 14px; align-items: end;">
-            <label class="field" style="margin: 0;"><span>Its name</span><input type="text" id="studioNameInput" maxlength="60" value="${esc(st.name)}" placeholder="${st.kind === "own" ? "nerdyphotographer.in studio" : "Home studio"}" /></label>
-            <label class="field" style="margin: 0;"><span>Area shown on the site</span><input type="text" id="studioAreaInput" maxlength="80" value="${esc(st.area)}" placeholder="e.g. Sector 46, Noida" /></label>
-            <label class="field" style="margin: 0;"><span>People the room holds, you included</span><input type="number" id="studioCapacityInput" min="2" max="50" step="1" value="${st.capacity}" /></label>
-            <label class="field" style="margin: 0;"><span>Sessions finish by</span><input type="time" id="studioFinishInput" value="${t24(st.finishBy)}" style="height: 42px; box-sizing: border-box;" /></label>
-          </div>
-          <p style="font-size: var(--font-xs); color: var(--ink-soft); margin: 6px 0 0;">The area only — never a street or flat number. The full address goes to a client once their booking is confirmed.</p>
-          <div id="studioPreview" aria-live="polite" style="margin-top: 12px; padding: 12px 14px; border-radius: 10px; background: var(--paper); border: 1px dashed var(--line); font-size: var(--font-xs); line-height: 1.55;">${window.studioPreviewHtml(st)}</div>
-          <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 12px;">
-            <button type="button" class="admin-cal-btn" id="studioSaveBtn" style="font-weight: 800;">Save studio details</button>
-            <span style="font-size: var(--font-xs); color: var(--ink-soft);">Then publish to put it on the site.</span>
-          </div>
-        </div>`;
-        })()}`;
+        <div class="admin-panel" id="your-studio">${window.yourStudioHtml()}</div>`;
 
     const slideshowPane = `
         <!-- Home page slideshow (v527): the photos are ticked "Slideshow" ("Home"
@@ -7412,6 +7567,7 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
     }));
     const hashKey = location.hash === "#portfolio-pdf" ? "studio" : location.hash.slice(1);
     showStudioTab(TAB_KEYS.includes(hashKey) ? hashKey : "calendar");
+    window.wireYourStudio?.();
 
     $("#calKeyAll")?.addEventListener("click", (e) => {
       const all = $("#calLegendAll"); if (!all) return;

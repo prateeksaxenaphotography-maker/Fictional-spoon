@@ -2039,6 +2039,37 @@
 
     const isCollabSession = () => !!(bookingCalc && bookingCalc.isCollabBooking);
 
+    /* The studio's hours are a firm limit (Dec 2026, the owner): at a studio space a session may not begin before the
+       space opens or end after it closes. Read from the session picked (its own hours, or the custom call and wrap
+       times) and said in the studio's words. A session an invite code has fixed is left as the code made it, and so is
+       anything that is not at a studio space. */
+    const atStudioSpace = () => $("#b_studio_space")?.value === "Home Studio - Noida (Provided by Studio)"
+      || ($("#b_location")?.dataset.inviteLocked === "1" && isStudioVenue($("#b_location")?.value));
+    const sessionRangeNow = () => {
+      const durSel = $("#b_duration"), v = durSel?.value || "";
+      if (v === "Custom Timings") {
+        const a = ($("#b_time_start")?.value || "").split(":").map(Number), b = ($("#b_time_end")?.value || "").split(":").map(Number);
+        if (a.length < 2 || b.length < 2 || a.some(isNaN) || b.some(isNaN)) return null;
+        const from = a[0] * 60 + a[1]; let to = b[0] * 60 + b[1];
+        if (to <= from) to += 24 * 60;
+        return [from, to];
+      }
+      const m = v.match(/\((\d{1,2}:\d{2} [AP]M)\s*[–-]\s*(\d{1,2}:\d{2} [AP]M)\)/);
+      return m ? [window.time12Minutes(m[1]), window.time12Minutes(m[2])] : null;
+    };
+    const studioHoursProblem = () => {
+      if (!atStudioSpace()) return "";
+      const durSel = $("#b_duration");
+      if (!durSel || durSel.disabled || durSel.dataset.preLock !== undefined) return "";
+      const range = sessionRangeNow();
+      if (!range || range[0] === null || range[1] === null) return "";
+      const st = getStudio(), nm = window.studioName(st);
+      const opens = window.time12Minutes(st.startBy), closes = window.time12Minutes(st.finishBy);
+      if (opens !== null && range[0] < opens) return `Sessions at the ${nm} begin no earlier than ${st.startBy}. Please choose a later start.`;
+      if (closes !== null && range[1] > closes) return `Sessions at the ${nm} finish by ${st.finishBy}. Please choose an earlier finish.`;
+      return "";
+    };
+
     const formatHours = (mins) => (mins / 60).toFixed(1).replace(".0", "");
 
     const updateCustomTimeBadge = () => {
@@ -2047,12 +2078,14 @@
       const diffMins = customSessionMinutes();
       const hrs = formatHours(diffMins);
       const overCap = isCollabSession() && diffMins > TFP_MAX_SESSION_MINS;
+      const hoursProblem = overCap ? "" : studioHoursProblem();
       const badge = $("#b_custom_time_badge");
       if (badge) {
         badge.innerHTML = overCap
           ? `⚠️ ${hrs} Hours — a test shoot runs to 5 hours at most. Please shorten the window before submitting.`
+          : hoursProblem ? `⚠️ ${esc(hoursProblem)}`
           : `⏱️ ${hrs} Hours Session (${format12(startVal)} – ${format12(endVal)})`;
-        badge.style.color = overCap ? "#dc2626" : "var(--accent)";
+        badge.style.color = overCap || hoursProblem ? "#dc2626" : "var(--accent)";
       }
     };
 
@@ -2223,6 +2256,109 @@
       const formEl = $("#bookingForm");
       ["change", "input", "click"].forEach(ev => formEl?.addEventListener(ev, () => setTimeout(sync, 0)));
       sync();
+    })();
+    /* Which studio space (Dec 2026). While only one space is open nothing here appears and the page is as it always was.
+       With two or more open, choosing "the studio" asks which one: each space brings its own name and area, room size,
+       hours and — once the studio has ticked it — its own cost, and everything the page and the contract say about
+       the studio follows the pick (getStudio reads it). Every visit starts on the first space. */
+    (() => {
+      window.setBookingSpace("");
+      const venueWrap = $("#venueCards"), sel = $("#b_studio_space"), form = $("#bookingForm");
+      if (!venueWrap || !sel || !form) return;
+      const spaces = window.openStudioSpaces();
+      const rupees = (n) => `₹${Number(n).toLocaleString("en-IN")}`;
+      const relabelPackages = () => {
+        const box = $("#b_budget"), pk = typeof getAdminPackages === "function" ? getAdminPackages() : [];
+        if (!box || box.options.length !== pk.length) return;
+        Array.from(box.options).forEach((o, i) => {
+          const p = pk[i], f = window.getHomeStudioRateFor(p, false);
+          const text = `₹${p.price.toLocaleString("en-IN")} · ${p.name} · ${f > 0 ? `studio +${rupees(f)}` : "studio included"}`;
+          if (/^₹/.test(o.textContent) && o.textContent !== text) o.textContent = text;
+        });
+      };
+      /* The hours the picked space keeps, and the problem with the session if it breaks them, under the session length. */
+      const durSel = $("#b_duration");
+      let hoursNote = null;
+      // The prepaid note in the quote says the studio's name, whichever space is picked.
+      const resCard = $("#summaryReservationCard");
+      const syncReservationWords = () => {
+        if (!resCard) return;
+        const parts = resCard.querySelectorAll(":scope > span");
+        if (parts[0]) { const t = studioText("Home studio rental · paid in full up front"); if (parts[0].textContent !== t) parts[0].textContent = t; }
+        if (parts[1]) {
+          const html = studioText(`Payable <strong style="color: var(--ink);">in full</strong> before the shoot day to reserve the home studio. Moves to a new date if you reschedule at least 24 hours ahead; otherwise it is kept.`);
+          if (parts[1].dataset.html !== html) { parts[1].innerHTML = html; parts[1].dataset.html = html; }
+        }
+      };
+      const syncHoursNote = () => {
+        syncReservationWords();
+        if (!durSel) return;
+        if (!hoursNote) {
+          hoursNote = document.createElement("div");
+          hoursNote.id = "b_duration_hours";
+          const base = $("#b_duration_note");
+          if (base) hoursNote.style.cssText = base.style.cssText;
+          hoursNote.style.fontSize = "var(--font-xs)"; hoursNote.style.marginTop = "6px";
+          (base || durSel).insertAdjacentElement("afterend", hoursNote);
+        }
+        const problem = studioHoursProblem(), st = getStudio();
+        const said = atStudioSpace() && st.startBy ? `Studio hours: ${window.studioHoursWords(st)}` : "";
+        const text = problem || said;
+        if (hoursNote.textContent !== text) hoursNote.textContent = text;
+        hoursNote.style.color = problem ? "#dc2626" : "var(--ink-soft, #6b6b6b)";
+        hoursNote.style.display = text ? "block" : "none";
+        updateCustomTimeBadge();
+      };
+      form.addEventListener("change", () => setTimeout(syncHoursNote, 0));
+      form.addEventListener("input", () => setTimeout(syncHoursNote, 0));
+      setTimeout(syncHoursNote, 120);
+      if (spaces.length < 2) return;
+
+      const which = document.createElement("div");
+      which.id = "b_studio_which_wrap";
+      which.style.cssText = "grid-column: 1 / -1; margin-top: 10px;";
+      which.hidden = true;
+      venueWrap.insertAdjacentElement("afterend", which);
+      const firstCard = venueWrap.querySelector(".venue-card");
+      if (firstCard) {
+        const strong = firstCard.querySelector("strong"), small = firstCard.querySelector("small");
+        if (strong) strong.textContent = "In one of our studios";
+        if (small) small.textContent = "Choose the space just below";
+      }
+      const feeFor = (sp, collab) => {
+        const was = window.__bookingSpaceId;
+        window.setBookingSpace(sp.id);
+        try { return studioRateNow(collab); } finally { window.__bookingSpaceId = was; }
+      };
+      const paint = () => {
+        const invited = !!bookingCalc?.isValidInvite;
+        const collab = invited || ($("#b_type")?.value || "") === "Selective Collaboration (TFP)";
+        const known = pricesArePublished();
+        const current = window.__bookingSpaceId || "main";
+        const html = spaces.map((sp) => {
+          const fee = known ? feeFor(sp, collab) : 0;
+          const tag = !known ? "Rental itemised in your quote" : fee > 0 ? `+${rupees(fee)}${collab ? " · paid in full before the shoot" : " with this package"}` : collab ? "Included for test shoots" : "Included with this package";
+          const hours = sp.startBy ? `${sp.startBy} – ${sp.finishBy}` : `until ${sp.finishBy}`;
+          return `<label class="venue-card${sp.id === current ? " is-on" : ""}"><input type="radio" name="studio_which" value="${esc(sp.id)}"${sp.id === current ? " checked" : ""} /><span class="vc-main"><strong>${esc(studioLabel(sp))}</strong><small>${esc(hours)} · up to ${sp.capacity} people</small></span><span class="vc-tag">${esc(tag)}</span></label>`;
+        }).join("");
+        const full = `<span class="field-hint" style="display:block; margin-bottom:6px;">Which space?</span><div class="venue-cards" role="radiogroup" aria-label="Which studio space?">${html}</div>`;
+        if (which.dataset.html !== full) { which.innerHTML = full; which.dataset.html = full; }
+        which.hidden = sel.value !== "Home Studio - Noida (Provided by Studio)";
+      };
+      which.addEventListener("change", (e) => {
+        const r = e.target.closest('input[name="studio_which"]');
+        if (!r) return;
+        window.setBookingSpace(r.value);
+        const loc = $("#b_location");
+        // The address the home pick wrote follows the space; one the client typed is theirs.
+        if (loc && !loc.dataset.inviteLocked && loc.dataset.homePrefill === "1") loc.value = studioLabel();
+        relabelPackages();
+        updateFields();
+        paint();
+        syncHoursNote();
+      });
+      ["change", "input", "click"].forEach((ev) => form.addEventListener(ev, () => setTimeout(paint, 0)));
+      setTimeout(paint, 100);
     })();
     // Portfolio shoot vs campaign / production. Production mode hides every
     // priced element (packages, codes, quote, payment terms, policies) and
@@ -2711,9 +2847,13 @@
       // agreed to for longer than the cap. Attached to the duration field
       // because that is the choice being rejected — the time inputs sit outside
       // a .field wrapper and cannot carry an inline error.
+      const studioHoursMsg = studioHoursProblem();
       if (isCollabSession() && $("#b_duration")?.value === "Custom Timings"
           && customSessionMinutes() > TFP_MAX_SESSION_MINS) {
         setError("b_duration", `Test shoots run to a maximum of ${TFP_MAX_SESSION_MINS / 60} hours. Please shorten the call and wrap window.`);
+        firstBad = firstBad || "b_duration";
+      } else if (studioHoursMsg) {
+        setError("b_duration", studioHoursMsg);
         firstBad = firstBad || "b_duration";
       } else {
         clearError("b_duration");

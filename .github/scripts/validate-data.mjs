@@ -508,6 +508,49 @@ if (tms !== undefined && tms !== null) {
   }
 }
 
+/* The studio's spaces (Dec 2026). The first space is the studio itself; the others are in STUDIO.more and are published
+   only once the studio has opened them — a space it has not opened stays on the studio's computer, so a closed one here
+   means a draft leaked into this public file. Times are "9:00 AM"; a cost is a whole number of rupees. */
+{
+  const st = win.WPS_DATA.STUDIO;
+  if (st !== undefined && st !== null) {
+    const before = failed;
+    const time12 = /^(1[0-2]|[1-9]):[0-5]\d (AM|PM)$/;
+    if (typeof st !== "object" || Array.isArray(st)) fail("WPS_DATA.STUDIO must be an object");
+    else {
+      if (st.kind !== "home" && st.kind !== "own") fail(`STUDIO.kind must be "home" or "own" (it is ${JSON.stringify(st.kind)})`);
+      if (st.startBy !== undefined && st.startBy !== "" && !time12.test(st.startBy)) fail(`STUDIO.startBy must look like "9:00 AM" (it is ${JSON.stringify(st.startBy)})`);
+      if (st.finishBy !== undefined && !time12.test(st.finishBy)) fail(`STUDIO.finishBy must look like "7:00 PM" (it is ${JSON.stringify(st.finishBy)})`);
+      if (st.more !== undefined) {
+        if (!Array.isArray(st.more)) fail("STUDIO.more must be a list of spaces");
+        else {
+          if (st.more.length > 5) fail(`STUDIO.more holds ${st.more.length} spaces; the most is 5`);
+          const ids = new Set(), labels = new Set([`${st.name || (st.kind === "own" ? "nerdyphotographer.in studio" : "Home studio")}, ${st.area}`.toLowerCase()]);
+          st.more.forEach((m, i) => {
+            const at = `STUDIO.more[${i}]`;
+            if (!m || typeof m !== "object") { fail(`${at} is not an object`); return; }
+            if (typeof m.id !== "string" || !/^[a-z0-9]{3,24}$/i.test(m.id) || m.id === "main" || ids.has(m.id)) fail(`${at}: id must be 3-24 letters or numbers, different from the others and from "main"`);
+            ids.add(m.id);
+            if (m.open !== true) fail(`${at} (${JSON.stringify(m.name || "")}) is not open — a closed space must stay on the studio's computer and never be published`);
+            if (typeof m.name !== "string" || !m.name.trim()) fail(`${at}: an open space needs a name`);
+            if (m.kind !== "home" && m.kind !== "own") fail(`${at}: kind must be "home" or "own"`);
+            if (typeof m.area !== "string" || !m.area.trim()) fail(`${at}: area is missing`);
+            if (!Number.isInteger(m.capacity) || m.capacity < 2 || m.capacity > 50) fail(`${at}: capacity must be a whole number from 2 to 50`);
+            if (m.startBy !== undefined && m.startBy !== "" && !time12.test(m.startBy)) fail(`${at}: startBy must look like "9:00 AM"`);
+            if (m.finishBy !== undefined && !time12.test(m.finishBy)) fail(`${at}: finishBy must look like "7:00 PM"`);
+            for (const k of ["cost", "costTfp"]) if (m[k] !== null && m[k] !== undefined && (!Number.isInteger(m[k]) || m[k] < 0)) fail(`${at}: ${k} must be a whole number of rupees, or empty`);
+            if (m.showCost === true && (m.cost === null || m.cost === undefined)) fail(`${at}: the cost is ticked to count but no cost is set`);
+            const label = `${m.name || ""}, ${m.area || ""}`.toLowerCase();
+            if (labels.has(label)) fail(`${at}: "${m.name}, ${m.area}" is the name and area of another space`);
+            labels.add(label);
+          });
+        }
+      }
+    }
+    if (failed === before) console.log(`studio spaces OK (${1 + (Array.isArray(st.more) ? st.more.length : 0)} open)`);
+  }
+}
+
 const books = win.WPS_DATA.STUDIO_PORTFOLIOS;
 if (books !== undefined && books !== null) {
   if (typeof books !== "object" || !Array.isArray(books.versions) || !Array.isArray(books.deleted)) {
