@@ -4015,8 +4015,8 @@ window.WPS_DATA = {
     ],
     "paymentScheduleType": "503020",
     "productionScheduleType": "503020",
-    "updatedAt": 1797589575180,
-    "syncedAt": 1797589575180,
+    "updatedAt": 1797589681053,
+    "syncedAt": 1797589681053,
     "testShootLimits": {
       "default": 3,
       "months": {},
@@ -4056,6 +4056,16 @@ window.WPS_DATA = {
       "shootFrom": "2027-01-01",
       "shootTo": "2027-12-31",
       "allowFullMonth": true,
+      "freeExtras": [
+        "xmxslvdfs0"
+      ]
+    },
+    {
+      "code": "#1721736e5b0ffb3e8d55",
+      "desc": "for models and brands",
+      "location": "Home Studio, sector 46",
+      "venueCost": 4000,
+      "startDate": "2027-01-01",
       "freeExtras": [
         "xmxslvdfs0"
       ]
@@ -4237,7 +4247,7 @@ window.WPS_DATA = {
   },
   "HOME_STUDIO_RATE_TFP": 4000,
   "SETTINGS_AT": {
-    "INVITE_CODES": 1797589567381,
+    "INVITE_CODES": 1797589672592,
     "PROMO_CODES": 1797574527512,
     "PACKAGES": 1797575090324,
     "TFP_PACKAGE": 1793989181767,
