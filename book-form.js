@@ -906,6 +906,9 @@
       if (typeNotice) {
         typeNotice.style.display = (type === "Selective Collaboration (TFP)" ? "block" : "none");
       }
+      // "Other Focus Area" asks the client to say what the project is. Optional, and only shown for that choice.
+      const typeOtherBox = $("#b_type_other");
+      if (typeOtherBox) typeOtherBox.style.display = type === "Other" ? "" : "none";
 
       /* Booking for someone else. A model booking themselves is asked none of
          this; anyone else has to name the person in front of the camera, so
@@ -1516,9 +1519,27 @@
       // Each promo code decides whether it discounts add-ons too, or the
       // package rate alone.
       const packageCharge = isCollabBooking ? 0 : basePrice;
+
+      /* What the client chose beyond the package (the studio sets these on the Calendar page, Booking page tab): a
+         different length of session, which adds to or takes off the package rate by the amount the studio set (nothing
+         until it sets one), and the extra deliverables ticked, each at its price. They belong to a PAID booking with
+         published prices only — a test shoot's deliverables are fixed and a campaign brief is quoted on a call — so on
+         those the calculation below ignores whatever is still ticked. They are part of the package side of the quote:
+         a promo code discounts them with it, and the 50/50 split divides them. "Flexible" is the studio's default and
+         carries no change; so does a custom call and wrap window, which the studio prices itself. */
+      const extrasBriefMode = !!(window.isProductionBrief && window.isProductionBrief());
+      const extrasApply = !isCollabBooking && !extrasBriefMode && pricesArePublished();
+      const bkOpts = window.bkoptGet ? window.bkoptGet() : { sessions: { adjust: {} }, addons: [] };
+      const sessionPreset = (window.BKOPT_SESSIONS || []).find((s) => s.value === ($("#b_duration")?.value || ""));
+      // Never take more off than the package costs.
+      const sessionAdjust = extrasApply && sessionPreset ? Math.max(-basePrice, bkOpts.sessions.adjust[sessionPreset.key] || 0) : 0;
+      const pickedAddons = extrasApply ? bkOpts.addons.filter((a) => $(`#b_addon_${a.id}`)?.checked) : [];
+      const addonsCharge = pickedAddons.reduce((n, a) => n + a.price, 0);
+      const extrasCharge = sessionAdjust + addonsCharge;
+      const otherDeliverables = extrasApply ? ($("#b_other_deliverables")?.value || "").replace(/\s+/g, " ").trim().slice(0, 400) : "";
       const discountableTotal = (matchedDiscount && matchedDiscount.includeAddons)
-        ? packageCharge + homeStudioFee
-        : packageCharge;
+        ? packageCharge + extrasCharge + homeStudioFee
+        : packageCharge + extrasCharge;
 
       // Promo codes are a paid-booking mechanism and the field is hidden on
       // collaborations, so a code left in the box must not discount a rental.
@@ -1535,7 +1556,7 @@
       // code caps at the package, so a large flat code cannot quietly eat the
       // studio rental it was never meant to cover.
       savings = Math.min(savings, discountableTotal);
-      let finalPayable = Math.max(0, packageCharge + homeStudioFee - savings);
+      let finalPayable = Math.max(0, packageCharge + extrasCharge + homeStudioFee - savings);
 
       // Publish the current invite/promo/pricing state for the submit handler.
       bookingCalc = {
@@ -1551,6 +1572,13 @@
         // the submit handler bills the rental alone rather than a package rate
         // the client was never quoted.
         packageCharge,
+        // The session length and extra deliverables on top of the package (see above), and what was typed for the rest.
+        sessionAdjust,
+        sessionName: sessionPreset ? sessionPreset.name : "",
+        addons: pickedAddons,
+        addonsCharge,
+        extrasCharge,
+        otherDeliverables,
         isCollabBooking,
         // Whether the studio-arranger question is actually in play — false
         // whenever an invite supplies the venue, even if a stale "commercial
@@ -1580,6 +1608,15 @@
       // back off bookingCalc by the badge and the submit-time check, so setting
       // them any earlier would apply this pass's limits to last pass's status.
       syncDurationLimits(isCollabBooking);
+
+      // The lines for a different session length and each extra deliverable, between the package rate and the rental.
+      // Painted whatever the booking is, so a line cannot outlive the booking turning into a test shoot.
+      const summaryExtras = $("#summaryExtras");
+      if (summaryExtras) {
+        const extraRow = (label, amount) => `<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 5px 0;"><span style="color: var(--ink-soft);">${esc(label)}</span><span style="font-weight: 700; color: var(--ink); white-space: nowrap;">${amount}</span></div>`;
+        summaryExtras.innerHTML = (sessionAdjust ? extraRow(`${sessionPreset.name} session`, window.bkoptMoney(sessionAdjust)) : "")
+          + pickedAddons.map((a) => extraRow(a.label, `+₹${a.price.toLocaleString("en-IN")}`)).join("");
+      }
 
       // ── Studio Policies & Terms block ───────────────────────────────────
       // The Studio Rental and Travel lines in the policies panel are written
@@ -1709,6 +1746,9 @@
         return el;
       })();
       if (priceNotice) priceNotice.style.display = pricesKnown ? "none" : "block";
+      // The extra deliverables and the "something else" box are for a paid booking with prices to quote from.
+      const extrasWrapEl = $("#bookExtrasWrap");
+      if (extrasWrapEl) extrasWrapEl.style.display = (pricesKnown && !isCollabBooking && !extrasBriefMode) ? "" : "none";
 
       if (!pricesKnown) {
         if (finalPriceSummaryBox) finalPriceSummaryBox.style.display = "none";
@@ -2030,6 +2070,10 @@
       // answers agreeing never fires.
       $("#b_studio_space")?.addEventListener(evtName, updateFields);
     });
+    // The session length and the extras move the quote (the studio sets what each adds, on the Calendar page).
+    $("#b_duration")?.addEventListener("change", () => updateFields());
+    $("#b_other_deliverables")?.addEventListener("input", () => updateFields());
+    document.querySelectorAll("#bookAddons input[type='checkbox']").forEach((box) => box.addEventListener("change", () => updateFields()));
     // Venue cards ⇄ #b_studio_space. A card pick writes the select and fires
     // change (updateFields runs as before); after every form event the cards
     // are re-read from the select, because updateFields itself flips the
@@ -2837,6 +2881,10 @@
       // every booking as a full day. A cap nobody can see is not a cap, so it
       // now travels with the rest of the booking.
       const sessionDuration = sessionDurationLabel();
+      // "Other Focus Area" with the few words the client gave about the project. The type itself stays "Other": the
+      // form's own rules key off the standard names, so what was typed travels beside it.
+      const typeDetail = type === "Other" ? ($("#b_type_other")?.value || "").replace(/\s+/g, " ").trim().slice(0, 120) : "";
+      const typeLine = typeDetail ? `${type} — ${typeDetail}` : type;
 
       const proceedSubmit = (agreedToTerms = false, shootCategory = "Commercial", isCustomContract = false, customContractNotes = "", sigDataUrl = "", agreementMethod = "") => {
         btn.disabled = true;
@@ -2901,6 +2949,17 @@
         // details further down: the clauses below quote this number, and a
         // const read before its declaration is a crash, not a zero.
         const homeStudioRentalFee = (bookingCalc && bookingCalc.homeStudioFee) || 0;
+        /* What the client added to the package: a different length of session, the extra deliverables they ticked and
+           anything else they asked for. Read off the pricing snapshot, like the rental above, and empty on a test shoot
+           or a brief. The signed record names them with the package, so the contract and the quote say the same. */
+        const xAddons = (bookingCalc && bookingCalc.addons) || [];
+        const xSession = (bookingCalc && bookingCalc.sessionAdjust) || 0;
+        const xSessionName = (bookingCalc && bookingCalc.sessionName) || "";
+        const xOther = (bookingCalc && bookingCalc.otherDeliverables) || "";
+        const paidExtrasText =
+          (xAddons.length ? ` Added by the Client: ${xAddons.map((a) => `${a.label} (₹${a.price.toLocaleString("en-IN")})`).join("; ")}.` : "") +
+          (xSession ? ` Session length: ${xSessionName.toLowerCase()}, which ${xSession > 0 ? "adds" : "takes"} ₹${Math.abs(xSession).toLocaleString("en-IN")} ${xSession > 0 ? "to" : "off"} the package rate.` : "") +
+          (xOther ? ` Further deliverables asked for by the Client, not included in the fee above and quoted separately by the Studio before anything is billed: ${xOther}.` : "");
         // A promo code can hand the venue over free. The waiver is stated
         // explicitly rather than left as a missing line, so the client's record
         // shows what the code was worth and the studio's does too.
@@ -2937,6 +2996,40 @@
           ? ` The studio rental of ₹${homeStudioRentalFee.toLocaleString('en-IN')} is payable in full as part of the advance retainer, in addition to the package advance above.`
           : "";
         const paymentTermsText = `Payment Terms: ${packageSchedule.contract}.${rentalUpfrontNote}`;
+        /* The booking in plain figures, for the head of the signed record: what the shoot is, when, how long, where, and
+           what it costs. The record used to name only the package, so the date, the length of the session and the total
+           (with whatever the client added) lived in the email alone. Read off the pricing snapshot, as the clauses
+           above do — the totals below are declared further down, and a const read before its line is a crash. */
+        const contractRs = (n) => `₹${Math.round(Number(n) || 0).toLocaleString("en-IN")}`;
+        const recordBookingLines =
+          `Project type: ${typeLine}\n` +
+          `Shoot date: ${date || "To be agreed"}\n` +
+          `Session: ${sessionDuration || "To be agreed"}\n` +
+          `Location: ${locationVal || "To be agreed"}\n`;
+        const recordCostLines = (() => {
+          const calc = bookingCalc || {};
+          if (isTfpCat || calc.isCollabBooking) {
+            return homeStudioRentalFee > 0
+              ? `Total payable: ${contractRs(homeStudioRentalFee)} — home studio rental only, due in full before the shoot day; there is no shoot fee\n`
+              : `Total payable: ₹0 — collaboration, nothing is payable to the Studio\n`;
+          }
+          const total = Number(calc.finalPayable) || 0;
+          const parts = [`package ${contractRs(calc.basePrice)}`];
+          if (xSession) parts.push(`${xSessionName.toLowerCase()} ${xSession < 0 ? "−" : "+"}${contractRs(Math.abs(xSession))}`);
+          xAddons.forEach((a) => parts.push(`${a.label} +${contractRs(a.price)}`));
+          if (homeStudioRentalFee > 0) parts.push(`studio rental +${contractRs(homeStudioRentalFee)}`);
+          if (calc.savings > 0) parts.push(`discount −${contractRs(calc.savings)}`);
+          // Itemised only when it adds up to the total exactly; otherwise the total alone is stated.
+          const sum = (Number(calc.basePrice) || 0) + xSession + xAddons.reduce((n, a) => n + a.price, 0) + homeStudioRentalFee - (Number(calc.savings) || 0);
+          const itemised = parts.length > 1 && Math.max(0, sum) === total ? ` (${parts.join(", ")})` : "";
+          let out = total > 0 ? `Total payable: ${contractRs(total)}${itemised}\n` : "";
+          if (total > 0) {
+            const legs = splitPackageMilestones(total - homeStudioRentalFee, homeStudioRentalFee, packageScheduleKey);
+            out += `Payment schedule: ${[`Advance retainer ${contractRs(legs[0])} (non-refundable${homeStudioRentalFee > 0 ? ", includes the studio rental" : ""})`]
+              .concat(packageSchedule.emailLegs.map((tpl, i) => tpl.replace("{amt}", contractRs(legs[i + 1] || 0)))).join(" · ")}\n`;
+          }
+          return out;
+        })();
         /* The deliverables, named in the signed record: contracts V4.1 say they
            are the ones stated in this booking (v588). A test shoot's are its
            invite's own line or the default; a paid shoot's, its package's or
@@ -2945,7 +3038,7 @@
         const paidPackageLine = budget && dlNow.line ? `${budget} — ${dlNow.line}` : (budget || "as quoted by the Studio");
         const recordDeliverablesLine = isTfpCat
           ? `Deliverables for this session: ${dlNow.line}\n`
-          : `Selected package and contracted deliverables: ${paidPackageLine}\n`;
+          : `Selected package and contracted deliverables: ${paidPackageLine}\n${paidExtrasText.trim() ? `${paidExtrasText.trim()}\n` : ""}`;
         // A collaboration carries no shoot fee, but it can still owe the home
         // studio rental — and the document the participant agrees to has to say
         // so, in the same terms the quote showed them.
@@ -2953,7 +3046,7 @@
           ? (homeStudioRentalFee > 0
               ? studioText(`\n\n7. HOME STUDIO RENTAL & PAYMENT\nThis collaboration carries no shoot fee. A fixed home studio rental of ₹${homeStudioRentalFee.toLocaleString('en-IN')} applies for use of the photographer's home studio in ${HOME_STUDIO_AREA}, and is payable IN FULL at least 48 hours before the shoot day to reserve the space. This rental is non-refundable once paid, including where the Participant cancels or reschedules. No other fee is payable to the Studio for this session.`)
               : "")
-          : `\n\n7. ENGAGEMENT FEE, SELECTED PACKAGE & PAYMENT MILESTONES\nSelected package and contracted deliverables: ${paidPackageLine}.\n${paymentTermsText.replace(/^Payment Terms: /, "Payment terms: ")}\nThe advance retainer moves to a new date if the shoot is rescheduled at least 24 hours before the call time (up to two moves); with less notice, or a no-show, it is kept. If the Studio cancels, the Client is offered a new date or a full refund. ${packageSchedule.release} Any work beyond the contracted package (additional retouched masters, extended usage, gallery buyout) is quoted and invoiced separately.`;
+          : `\n\n7. ENGAGEMENT FEE, SELECTED PACKAGE & PAYMENT MILESTONES\nSelected package and contracted deliverables: ${paidPackageLine}.${paidExtrasText}\n${paymentTermsText.replace(/^Payment Terms: /, "Payment terms: ")}\nThe advance retainer moves to a new date if the shoot is rescheduled at least 24 hours before the call time (up to two moves); with less notice, or a no-show, it is kept. If the Studio cancels, the Client is offered a new date or a full refund. ${packageSchedule.release} Any work beyond the contracted package (additional retouched masters, extended usage, gallery buyout) is quoted and invoiced separately.`;
 
         // Test shoots only. A paid booking already carries this risk through its
         // non-refundable retainer; a collaboration pays nothing, so without this
@@ -2995,7 +3088,7 @@
           `Contact Email: ${email}\n` +
           `Contract Status: ${isCustomContract ? 'Custom Contract / Agency MSA Requested (Pending Studio Review)' : `Agreed to Studio Contract ${contractRefDoc}`}\n` +
           (isCustomContract ? `Custom Contract Notes: ${customContractNotes || 'Client requested custom agency MSA'}\n` : '') +
-          (isCustomContract ? '' : recordDeliverablesLine) +
+          (isCustomContract ? '' : recordBookingLines + recordDeliverablesLine + recordCostLines) +
           `--------------------------------------------------\n\n` +
           (isCustomContract ?
             `1. CUSTOM CONTRACT / AGENCY MSA REQUEST\nThis shoot request is submitted under a Custom Client Contract / Agency Master Services Agreement (MSA). The studio's standard terms (${isTfpCat ? window.ACTIVE_CONTRACTS.tfp : window.ACTIVE_CONTRACTS.commercial}) remain subject to custom contract review and mutual alignment prior to shoot day confirmation.\n\n2. CAMERA GEAR & DATA PROTECTION CLAUSE\nAll camera bodies, memory cards, and raw captures remain confidential studio property. Participants may not touch equipment or delete media from cameras.\n` +
@@ -3110,6 +3203,11 @@
           const advance = Math.min(finalPayable, Math.round(packageNet / 2) + (homeStudioFee || 0));
           return {
             basePrice: basePrice,
+            // A different length of session and the extra deliverables ticked: part of what finalPayable adds up, kept
+            // here so a booking's record can show where the total came from.
+            sessionAdjust: xSession,
+            addons: xAddons.map((a) => ({ label: a.label, price: a.price })),
+            extrasCharge: xSession + xAddons.reduce((n, a) => n + a.price, 0),
             homeStudioFee: homeStudioFee || 0,
             savings: savings,
             finalPayable: finalPayable,
@@ -3188,10 +3286,19 @@
                   .concat(packageSchedule.emailLegs.map((tpl, i) => tpl.replace("{amt}", inr(legs[i + 1] || 0))))
                   .join(" · ");
               })();
+        // What was added to the package, in the words the quote used (empty unless it applies to this booking).
+        const sessionPriceLine = xSession ? `${xSessionName} — ${window.bkoptMoney(xSession)} on the package rate` : "";
+        const addonsLine = xAddons.map((a) => `${a.label} (+${inr(a.price)})`).join("; ");
+        const otherDeliverablesLine = xOther ? `${xOther} — not in the quote; the studio quotes it by email before anything is billed` : "";
+        const extrasPricingLines =
+          (sessionPriceLine ? `Session Price: ${sessionPriceLine}\n` : "") +
+          (addonsLine ? `Extra Deliverables: ${addonsLine}\n` : "") +
+          (otherDeliverablesLine ? `Other Deliverables Requested: ${otherDeliverablesLine}\n` : "");
         const pricingLines =
           (fallbackPackage ? `Paid Fallback Package (if the collaboration is declined): ${fallbackPackage}\n` : "") +
           (inviteLine ? `Invite Code: ${inviteLine}\n` : "") +
           (promoLine ? `Promo Code: ${promoLine}\n` : "") +
+          extrasPricingLines +
           (packageDiscountLine ? `Package Discount: ${packageDiscountLine}\n` : "") +
           `Studio / Venue Charge: ${venueChargeLine}\n` +
           (totalSavings > 0 ? `Total Savings: ${inr(totalSavings)}\n` : "") +
@@ -3202,6 +3309,7 @@
         const pricingShort =
           (inviteLine ? `Invite Code: ${inviteLine}\n` : "") +
           (promoLine ? `Promo Code: ${promoLine}\n` : "") +
+          extrasPricingLines +
           `Total Payable: ${totalPayableLine}\n`;
 
         const compactBody =
@@ -3224,7 +3332,7 @@
           `Phone: ${phone || '—'}\n` +
           `Instagram / Website: ${instagram || '—'}\n` +
           heardInfo.lines +
-          `Shoot Type: ${type}\n` +
+          `Shoot Type: ${typeLine}\n` +
           `Proposed Date: ${date}\n` +
           (laterMode ? `⚠️ Date Status: TO BE AGREED — the client has seen the costs, accepted the terms and signed. Agree a date with them by email, then add it to the calendar as a Test shoot.\n` : "") +
           (dateAlreadyBooked ? `⚠️ Date Status: This date already has a booking on the calendar — decide whether to confirm anyway or suggest an alternative.\n` : "") +
@@ -3285,7 +3393,7 @@
           `Phone: ${phone || '—'}\n` +
           `Instagram / Website: ${instagram || '—'}\n` +
           heardInfo.lines +
-          `Shoot Type: ${type}\n` +
+          `Shoot Type: ${typeLine}\n` +
           `Proposed Date: ${date}\n` +
           (laterMode ? `⚠️ Date Status: TO BE AGREED — the client has seen the costs, accepted the terms and signed. Agree a date with them by email, then add it to the calendar as a Test shoot.\n` : "") +
           (dateAlreadyBooked ? `⚠️ Date Status: This date already has a booking on the calendar — decide whether to confirm anyway or suggest an alternative.\n` : "") +
@@ -3347,6 +3455,9 @@
             `Budget: ${budget || "TBD"}`,
             inviteMeta ? `Invite Code: ${inviteMeta.code} (${inviteMeta.desc})` : null,
             promoMeta ? `Promo Code: ${promoMeta.code} (${promoMeta.tag})` : null,
+            sessionPriceLine ? `Session Price: ${sessionPriceLine}` : null,
+            addonsLine ? `Extra Deliverables: ${addonsLine}` : null,
+            otherDeliverablesLine ? `Other Deliverables Requested: ${xOther}` : null,
             financialSummary.homeStudioFee > 0 ? studioText(`Home Studio Rental: ₹${financialSummary.homeStudioFee.toLocaleString('en-IN')}`) : null,
             financialSummary.finalPayable > 0 ? `Payable: ₹${financialSummary.finalPayable.toLocaleString('en-IN')} (Retainer: ₹${financialSummary.advanceRetainer.toLocaleString('en-IN')}, Balance: ₹${financialSummary.wrapBalance.toLocaleString('en-IN')})` : `Category: TFP / Collab ($0)`
           ].filter(Boolean).join(" | ");
@@ -3390,6 +3501,9 @@
                   email,
                   phone,
                   type,
+                  // The few words typed for "Other", and what was added to the package (also in financials).
+                  typeDetail,
+                  otherDeliverables: xOther,
                   duration: sessionDuration,
                   links: typeof getFormLinks === "function" ? getFormLinks() : [],
                   attachments: typeof attachedFiles !== "undefined" ? attachedFiles : [],
@@ -3564,7 +3678,7 @@
             ...(selfMinorBooking ? { "Who is booking": "The person being photographed, who is under 18. They gave a parent or guardian's name and email." } : {}),
             "Booker confirms they are authorised": selfMinorBooking ? "n/a — they are booking for themselves" : (bookerAuthorised ? "Yes" : "No")
           } : { "Confirms 18 or over": $("#b_age")?.value === "adult" ? "Yes" : "No" }),
-          "Shoot Type": type,
+          "Shoot Type": typeLine,
           "Proposed Date": date,
           ...(laterMode ? { "Date Status": "⚠️ TO BE AGREED — the client has seen the costs, accepted the terms and signed. Agree a date with them by email, then add it to the calendar as a Test shoot." } : {}),
           "Session Duration": sessionDuration || "—",
@@ -3575,6 +3689,10 @@
           ...(pricesArePublished() ? {} : { "⚠️ Prices": "The studio's rates could not be loaded in this visitor's browser, so no quote was shown and none was agreed. Quote this request by email." }),
           "Package": isProduction ? "Quoted on the brief" : (pricesArePublished() ? budget : "Not quoted — prices unavailable"),
           // What this booking delivers, as its signed record names it (v588): the default, or the line its code sets.
+          // What the client added to the package, one line each, only when there is something to say.
+          ...(sessionPriceLine ? { "Session Price": sessionPriceLine } : {}),
+          ...(addonsLine ? { "Extra Deliverables": addonsLine } : {}),
+          ...(otherDeliverablesLine ? { "Other Deliverables Requested": otherDeliverablesLine } : {}),
           ...(isProduction ? {} : { "Deliverables": dlNow.line ? `${dlNow.line}${dlNow.from === "invite" ? " (set on the invite code)" : dlNow.from === "promo" ? " (set on the promo code)" : ""}` : "—" }),
           ...(isProduction ? { "What we're shooting": val("p_subject") || "—", "Usage": val("p_usage") || "—", "For how long": val("p_term") || "—", "Own purchase order or contract": ownPaperwork, "Budget band": val("p_budget") || "Prefer to discuss", "Rough scale": val("p_scale") || "—" } : {}),
           ...(fallbackPackage ? { "Paid Fallback Package": fallbackPackage } : {}),
@@ -4117,7 +4235,11 @@
       const modalPackage = isTfp ? "" : ($("#b_budget")?.value || "");
       if (subtitleEl) subtitleEl.textContent = isTfp ? tfpSubtitle : "Commercial Shoot, Usage Licence & Digital Consent Terms";
       if (partnerLabelEl) partnerLabelEl.textContent = isTfp ? "Model:" : "Client:";
-      if (prodStatusEl) prodStatusEl.textContent = isTfp ? "Test shoot (collaboration)" : `Commercial / paid production${modalPackage ? ` — ${modalPackage}` : ""}`;
+      // With a different session length or extra deliverables the package price alone is not what is being agreed to,
+      // so the total is stated beside it. Unchanged when nothing was added.
+      const modalAdded = !isTfp && bookingCalc && !bookingCalc.isCollabBooking && ((bookingCalc.addons || []).length || bookingCalc.sessionAdjust) && Number(bookingCalc.finalPayable) > 0
+        ? `, ₹${Math.round(Number(bookingCalc.finalPayable)).toLocaleString("en-IN")} in all with your choices` : "";
+      if (prodStatusEl) prodStatusEl.textContent = isTfp ? "Test shoot (collaboration)" : `Commercial / paid production${modalPackage ? ` — ${modalPackage}` : ""}${modalAdded}`;
       // A booking away from the home studio does not see where it is, nor the
       // passages that only apply there (the studio, Sep 30 2026). A contract
       // opened from a client's email link (pinned) is shown whole.

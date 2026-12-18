@@ -1035,6 +1035,111 @@ function getBookPictures() {
   return clean(window.WPS_DATA && window.WPS_DATA.BOOK_PICTURES) || { same: false, models: "", campaigns: "" };
 }
 window.getBookPictures = getBookPictures;
+/* What the booking page offers for "Desired Project Type", for the length of the session and for extra deliverables, and
+   what the studio has changed (the owner, Dec 2026: "customize desired project type, session duration — full and half
+   day — and deliverables", and the price should follow). Published inside CALENDAR_SETTINGS.bookingOptions, the same
+   place and the same newer-stamp-wins merge as the monthly test-shoot limits, so it saves, publishes and merges with
+   the rest of the calendar and needs no plumbing of its own.
+
+   Only the CHANGES are stored. With nothing stored every list is exactly what the form had before and no price moves:
+     types:    { hidden: [value], labels: { value: "new wording" }, custom: ["a type of the studio's own"] }
+     sessions: { adjust: { full: ±₹, halfAm: ±₹, halfPm: ±₹ }, hidden: [key] }   (added to a PAID booking's package rate)
+     addons:   [{ id, label, price }]   (extra deliverables a client may tick; added to the package, paid bookings only)
+     at:       ms   (when it was last changed, for the merge) */
+const BKOPT_TYPES = [
+  ["Model Portfolio / Comp Card", "Model portfolio / comp card"],
+  ["Fashion Editorial", "Fashion Editorial"],
+  ["Fitness & Athletic", "Fitness & Athletic"],
+  ["Sports Action", "Sports Action"],
+  ["Designer / Stylist / Make-up Portfolio", "Designer, stylist or make-up portfolio"],
+  ["Creative Shoot", "Creative or conceptual shoot"],
+  ["Commercial Campaign", "Commercial Campaign"],
+  ["Selective Collaboration (TFP)", "SELECTIVE COLLABORATION / TFP (Portfolio Collab)"],
+  ["Other", "Other Focus Area"]
+];
+// The form's own logic keys off these two (a test shoot has its own rules; "Other" asks for a description), so the
+// studio can reword them but never take them away.
+const BKOPT_LOCKED_TYPES = ["Selective Collaboration (TFP)", "Other"];
+// The three time windows the form's collaboration limits and defaults are written around, so their times stay fixed:
+// the studio chooses whether each is offered and what it adds to, or takes off, a paid booking.
+const BKOPT_SESSIONS = [
+  { key: "full", value: "Full Day (10:30 AM – 5:30 PM)", label: "Full Day Shoot (10:30 AM – 5:30 PM · 7 Hours)", name: "Full day" },
+  { key: "halfAm", value: "Half Day Morning (10:30 AM – 2:30 PM)", label: "Half Day Morning (10:30 AM – 2:30 PM · 4 Hours)", name: "Half day, morning" },
+  { key: "halfPm", value: "Half Day Afternoon (1:30 PM – 5:30 PM)", label: "Half Day Afternoon (1:30 PM – 5:30 PM · 4 Hours)", name: "Half day, afternoon" }
+];
+const BKOPT_LIMITS = { custom: 12, typeLabel: 60, addons: 12, addonLabel: 80, money: 1000000 };
+// Whatever is in storage, or in a published file, only ever comes out in this shape.
+function bkoptClean(o) {
+  const src = o && typeof o === "object" && !Array.isArray(o) ? o : {};
+  const L = BKOPT_LIMITS;
+  const text = (v, n) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, n);
+  const known = new Set(BKOPT_TYPES.map(([v]) => v));
+  const typ = src.types && typeof src.types === "object" && !Array.isArray(src.types) ? src.types : {};
+  const hidden = (Array.isArray(typ.hidden) ? typ.hidden : []).filter((v, i, a) => known.has(v) && !BKOPT_LOCKED_TYPES.includes(v) && a.indexOf(v) === i);
+  const labels = {};
+  if (typ.labels && typeof typ.labels === "object") Object.entries(typ.labels).forEach(([v, l]) => { const t = text(l, L.typeLabel); if (known.has(v) && t) labels[v] = t; });
+  const taken = new Set(BKOPT_TYPES.flatMap(([v, l]) => [v.toLowerCase(), l.toLowerCase()]));
+  const custom = [];
+  (Array.isArray(typ.custom) ? typ.custom : []).forEach((c) => {
+    const t = text(c, L.typeLabel);
+    if (t && !taken.has(t.toLowerCase()) && custom.length < L.custom) { taken.add(t.toLowerCase()); custom.push(t); }
+  });
+  const ses = src.sessions && typeof src.sessions === "object" && !Array.isArray(src.sessions) ? src.sessions : {};
+  const adjust = {};
+  BKOPT_SESSIONS.forEach((s) => {
+    const n = Math.round(Number(ses.adjust && ses.adjust[s.key]));
+    if (Number.isFinite(n) && n !== 0) adjust[s.key] = Math.max(-L.money, Math.min(L.money, n));
+  });
+  const offHours = (Array.isArray(ses.hidden) ? ses.hidden : []).filter((k, i, a) => BKOPT_SESSIONS.some((s) => s.key === k) && a.indexOf(k) === i);
+  const addons = [], ids = new Set();
+  (Array.isArray(src.addons) ? src.addons : []).forEach((a) => {
+    if (!a || typeof a !== "object" || addons.length >= L.addons) return;
+    const label = text(a.label, L.addonLabel), price = Math.round(Number(a.price));
+    if (!label || !Number.isFinite(price) || price <= 0 || price > L.money) return;
+    let id = /^[a-z0-9]{3,24}$/i.test(String(a.id || "")) ? String(a.id) : "";
+    if (!id || ids.has(id)) { id = "x" + Date.now().toString(36) + addons.length; while (ids.has(id)) id += "x"; }
+    ids.add(id);
+    addons.push({ id, label, price });
+  });
+  return { types: { hidden, labels, custom }, sessions: { adjust, hidden: offHours }, addons, at: Number(src.at) > 0 ? Number(src.at) : 0 };
+}
+function bkoptGet() {
+  const cs = window.WPS_DATA && window.WPS_DATA.CALENDAR_SETTINGS;
+  return bkoptClean(cs && cs.bookingOptions);
+}
+// "+₹2,000" / "−₹1,000": a change to a price, said with its sign.
+function bkoptMoney(n) {
+  const v = Math.round(Number(n) || 0);
+  return `${v < 0 ? "−" : "+"}₹${Math.abs(v).toLocaleString("en-IN")}`;
+}
+// The project types a client is offered, in the order they see them: the standard ones, the studio's own, then the two
+// the form's logic needs last. [{ value, label }]
+function bkoptTypeList(opts) {
+  const o = opts || bkoptGet();
+  const label = (v, d) => o.types.labels[v] || d;
+  const normal = BKOPT_TYPES.filter(([v]) => !BKOPT_LOCKED_TYPES.includes(v) && !o.types.hidden.includes(v)).map(([v, d]) => ({ value: v, label: label(v, d) }));
+  const own = o.types.custom.map((c) => ({ value: c, label: c }));
+  const locked = BKOPT_TYPES.filter(([v]) => BKOPT_LOCKED_TYPES.includes(v)).map(([v, d]) => ({ value: v, label: label(v, d) }));
+  return [...normal, ...own, ...locked];
+}
+// The session lengths on offer, each with what it adds to a paid booking. A price change shows in the label so the
+// client sees it before they pick.
+function bkoptSessionList(opts) {
+  const o = opts || bkoptGet();
+  return BKOPT_SESSIONS.filter((s) => !o.sessions.hidden.includes(s.key)).map((s) => {
+    const adjust = o.sessions.adjust[s.key] || 0;
+    return { ...s, adjust, text: adjust ? `${s.label} · ${bkoptMoney(adjust)}` : s.label };
+  });
+}
+window.BKOPT_TYPES = BKOPT_TYPES;
+window.BKOPT_LOCKED_TYPES = BKOPT_LOCKED_TYPES;
+window.BKOPT_SESSIONS = BKOPT_SESSIONS;
+window.BKOPT_LIMITS = BKOPT_LIMITS;
+window.bkoptClean = bkoptClean;
+window.bkoptGet = bkoptGet;
+window.bkoptMoney = bkoptMoney;
+window.bkoptTypeList = bkoptTypeList;
+window.bkoptSessionList = bkoptSessionList;
 /* How measurements are shown everywhere — "imperial" (height in feet and
    inches, chest/waist/hips in inches) or "metric" (all in cm). Published as
    { display } because the settings reader only reads objects, lists and
@@ -4983,6 +5088,11 @@ window.resolveContractArchive = function(version) {
       const pl = asObj(pub.testShootLimits), ll = isAdmin() ? asObj(loc.testShootLimits) : null;
       const pick = pl && ll ? ((Number(ll.at) || 0) > (Number(pl.at) || 0) ? ll : pl) : (ll || pl);
       if (pick) merged.testShootLimits = pick;
+      // What the booking page offers (project types, session lengths, extra deliverables): the same rule, the same
+      // stamp. A visitor never sets it, so for them the published word is the only one.
+      const pb = asObj(pub.bookingOptions), lb = isAdmin() ? asObj(loc.bookingOptions) : null;
+      const pickB = pb && lb ? ((Number(lb.at) || 0) > (Number(pb.at) || 0) ? lb : pb) : (lb || pb);
+      if (pickB) merged.bookingOptions = pickB;
     }
 
     const byKey = new Map();
@@ -7497,20 +7607,15 @@ window.resolveContractArchive = function(version) {
                   <div class="code-box-chips" id="codeChips" aria-live="polite" hidden></div>
                 </div>
 `;
+    // The project types come from the studio's own list (Calendar → Booking page): the standard ones unless it hid or
+    // reworded any, then its own, then the two the form's logic needs. "Other" opens a box to describe the project.
     const typeRowStart = `
                <div class="field-row">
                  <label class="field" id="b_type_field_wrap"><span>Desired Project Type *</span>
                    <select id="b_type">
-                     <option value="Model Portfolio / Comp Card" ${isSelected("Model Portfolio / Comp Card")}>Model portfolio / comp card</option>
-                     <option value="Fashion Editorial" ${isSelected("Fashion Editorial")}>Fashion Editorial</option>
-                     <option value="Fitness &amp; Athletic" ${isSelected("Fitness &amp; Athletic")}>Fitness &amp; Athletic</option>
-                     <option value="Sports Action" ${isSelected("Sports Action")}>Sports Action</option>
-                     <option value="Designer / Stylist / Make-up Portfolio" ${isSelected("Designer / Stylist / Make-up Portfolio")}>Designer, stylist or make-up portfolio</option>
-                     <option value="Creative Shoot" ${isSelected("Creative Shoot")}>Creative or conceptual shoot</option>
-                     <option value="Commercial Campaign" ${isSelected("Commercial Campaign")}>Commercial Campaign</option>
-                     <option value="Selective Collaboration (TFP)" ${isSelected("Selective Collaboration (TFP)")}>SELECTIVE COLLABORATION / TFP (Portfolio Collab)</option>
-                     <option value="Other" ${isSelected("Other")}>Other Focus Area</option>
+                     ${bkoptTypeList().map((t) => `<option value="${esc(t.value)}" ${isSelected(t.value)}>${esc(t.label)}</option>`).join("\n                     ")}
                    </select>
+                   <input id="b_type_other" type="text" maxlength="120" aria-label="Describe your project" placeholder="Describe your project in a few words" autocomplete="off" style="display: none; margin-top: 8px;" />
                     <div id="b_type_notice" style="font-size: var(--font-xs); color: #059669; margin-top: 6px; font-family: var(--mono-font); background: rgba(5,150,105,0.08); border: 1px solid rgba(5,150,105,0.25); border-radius: 6px; padding: 8px 12px; display: none;">
                       <strong>Test shoot deliverables:</strong> <span data-deliverables-line>${esc(getAdminTfpPackage().specs)}</span> · Mandatory Instagram credit @nerdyphotographer.in.
                     </div>
@@ -7650,9 +7755,7 @@ window.resolveContractArchive = function(version) {
                   <label class="field"><span>Preferred Session Duration (Optional)</span>
                     <select id="b_duration">
                       <option value="Flexible / Photographer Choice" selected>Flexible / Photographer Choice (Recommended)</option>
-                      <option value="Full Day (10:30 AM – 5:30 PM)">Full Day Shoot (10:30 AM – 5:30 PM · 7 Hours)</option>
-                      <option value="Half Day Morning (10:30 AM – 2:30 PM)">Half Day Morning (10:30 AM – 2:30 PM · 4 Hours)</option>
-                      <option value="Half Day Afternoon (1:30 PM – 5:30 PM)">Half Day Afternoon (1:30 PM – 5:30 PM · 4 Hours)</option>
+                      ${bkoptSessionList().map((s) => `<option value="${esc(s.value)}" data-adjust="${s.adjust}">${esc(s.text)}</option>`).join("\n                      ")}
                       <option value="Custom Timings">Custom Timings (Pick Call &amp; Wrap Time)</option>
                     </select>
                     <div id="b_duration_note" style="font-size: var(--font-xs); color: #059669; margin-top: 6px; font-family: var(--mono-font); background: rgba(5,150,105,0.08); border: 1px solid rgba(5,150,105,0.25); border-radius: 6px; padding: 8px 12px; display: none;">
@@ -7690,6 +7793,19 @@ window.resolveContractArchive = function(version) {
                </div>
                <div class="bk-picked" id="bkPicked" aria-live="polite" hidden></div>
                <div id="collabFallbackWrap" style="display: none; background: var(--bone); border: 1px dashed var(--line); border-radius: 8px; padding: 14px; margin-bottom: 16px; text-align: left; grid-column: 1 / -1;"></div>
+
+               <!-- Extra deliverables the studio offers (Calendar → Booking page), and a box for anything else. Shown for a
+                    paid booking with published prices only: a test shoot's deliverables are fixed, and a campaign brief is
+                    quoted on a call. What is ticked is added to the quote; what is typed is quoted by the studio. -->
+               <div id="bookExtrasWrap" class="bk-extras">
+                 ${bkoptGet().addons.length ? `<fieldset class="bk-addons" id="bookAddons">
+                   <legend>Add to your package <span class="tm-opt">optional</span></legend>
+                   ${bkoptGet().addons.map((a) => `<label class="check-line bk-addon"><input type="checkbox" id="b_addon_${esc(a.id)}" value="${esc(a.id)}" /><span>${esc(a.label)}</span><strong>+₹${a.price.toLocaleString("en-IN")}</strong></label>`).join("")}
+                 </fieldset>` : ""}
+                 <label class="field"><span>Something else you need delivered? <span class="field-opt">(optional)</span></span>
+                   <textarea id="b_other_deliverables" rows="2" maxlength="400" placeholder="For example a short reel, prints, or faster delivery. The studio quotes anything extra by email before it is billed."></textarea>
+                 </label>
+               </div>
 
                <div class="field-row" style="margin-top: 10px;">
                  <label class="field" id="b_discount_field" style="grid-column: 1 / -1;">
@@ -7729,6 +7845,8 @@ window.resolveContractArchive = function(version) {
                       <span id="summaryPackageLabel" style="color: var(--ink-soft);">Package Base Rate</span>
                       <span id="summaryOriginalPrice" style="font-weight: 700; color: var(--ink); white-space: nowrap;">₹${getAdminPackages()[0].price.toLocaleString('en-IN')}</span>
                     </div>
+                    <!-- A different length of session and any extra deliverables ticked, one line each (filled by updateFields). -->
+                    <div id="summaryExtras"></div>
                     <div id="summaryHomeStudioWrap" style="display: none; justify-content: space-between; align-items: baseline; gap: 12px; padding: 5px 0;">
                       <span style="color: var(--ink-soft);"><span id="summaryHomeStudioLabel">${esc(studioText("Home Studio Rental (Sector 46, Noida)"))}</span></span>
                       <span id="summaryHomeStudioAmount" style="font-weight: 700; color: var(--ink); white-space: nowrap;">+₹0</span>

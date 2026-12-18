@@ -7117,6 +7117,164 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
       window.paintTestShootLimits = paint;
     }
 
+    /* What the booking page offers (the owner, Dec 2026: "customize desired project type, session duration — full and
+       half day — and deliverables"): the project types a client can pick, whether each of the three session lengths is
+       offered and what it adds to or takes off a paid booking, and the extra deliverables a client may tick. Kept in
+       CALENDAR_SETTINGS.bookingOptions (bkoptClean, in app.js, says what a valid one is) with the same stamp and the
+       same newer-wins merge as the monthly test-shoot limits above: kept on this computer as it is changed, live with the
+       next publish. Only the CHANGES are stored, so with nothing changed the booking page is exactly what it was.
+       The card is added to the Booking page tab here, in code, so it needs nothing in the page's own markup. */
+    {
+      const pane = document.getElementById("studioPane_booking-page");
+      if (pane && window.bkoptGet) {
+        document.getElementById("bookOptsCard")?.remove();
+        const card = document.createElement("section");
+        card.id = "bookOptsCard";
+        card.className = "studio-card bko";
+        card.setAttribute("aria-labelledby", "bookOptsTitle");
+        pane.appendChild(card);
+        const LIM = window.BKOPT_LIMITS;
+        // The line under the card says whether the last change is kept: green once saved, amber while something is wrong.
+        const say = (text, saved) => { const el = $("#bkoStatus"); if (el) { el.textContent = text; el.style.color = saved ? "#059669" : "#b45309"; } };
+        // A refusal is said twice: in a pop-up, and on the line under the card so it is still there after the pop-up goes
+        // (otherwise the line keeps the last green "added" and looks as if the refused change had been kept).
+        const refuse = (text) => { toast(text); say(text, false); };
+        const commit = (next, said) => {
+          window.WPS_DATA.CALENDAR_SETTINGS.bookingOptions = window.bkoptClean({ ...next, at: Date.now() });
+          markUnpublished("calendar");
+          const kept = saveCalendarSettings();
+          paint();
+          if (kept && said) say(`✓ ${said} Saved on this computer. Press Publish now to show it on the site.`, true);
+        };
+        // What is on screen, read back into the stored shape (the cleaner makes it safe).
+        const read = () => {
+          const types = { hidden: [], labels: {}, custom: [] };
+          card.querySelectorAll("[data-bko-type]").forEach((row) => {
+            const v = row.dataset.bkoType, on = row.querySelector("input[type=checkbox]"), name = (row.querySelector("input[type=text]").value || "").trim();
+            const def = (window.BKOPT_TYPES.find(([k]) => k === v) || [])[1] || "";
+            if (!on.disabled && !on.checked) types.hidden.push(v);
+            if (name && name !== def) types.labels[v] = name;
+          });
+          card.querySelectorAll("[data-bko-custom]").forEach((row) => { const t = (row.querySelector("input").value || "").trim(); if (t) types.custom.push(t); });
+          const sessions = { adjust: {}, hidden: [] };
+          card.querySelectorAll("[data-bko-session]").forEach((row) => {
+            const k = row.dataset.bkoSession, raw = (row.querySelector("input[type=number]").value || "").trim();
+            if (!row.querySelector("input[type=checkbox]").checked) sessions.hidden.push(k);
+            sessions.adjust[k] = raw === "" ? 0 : Number(raw);
+          });
+          const addons = [...card.querySelectorAll("[data-bko-addon]")].map((row) => ({ id: row.dataset.bkoAddon, label: row.querySelector("input[type=text]").value, price: row.querySelector("input[type=number]").value }));
+          return { types, sessions, addons };
+        };
+        // Something typed that would be thrown away on save is said out loud instead, and nothing is saved until it is put right.
+        const problem = () => {
+          for (const row of card.querySelectorAll("[data-bko-custom]")) if (!(row.querySelector("input").value || "").trim()) return "Type the project type, or press Remove.";
+          for (const row of card.querySelectorAll("[data-bko-session]")) {
+            const raw = (row.querySelector("input[type=number]").value || "").trim();
+            if (raw !== "" && (!Number.isFinite(Number(raw)) || Math.abs(Number(raw)) > LIM.money)) return `Use a whole number of rupees for the price change (up to ${LIM.money.toLocaleString("en-IN")}), or leave it empty for no change.`;
+          }
+          for (const row of card.querySelectorAll("[data-bko-addon]")) {
+            const label = (row.querySelector("input[type=text]").value || "").trim(), price = Number(row.querySelector("input[type=number]").value);
+            if (!label) return "Give the extra a name, or press Remove.";
+            if (!Number.isFinite(price) || price <= 0 || price > LIM.money) return `Give “${label}” a price above ₹0 (up to ${LIM.money.toLocaleString("en-IN")}).`;
+          }
+          return "";
+        };
+        const typeRow = ([v, d]) => {
+          const o = window.bkoptGet(), locked = window.BKOPT_LOCKED_TYPES.includes(v), name = o.types.labels[v] || d, on = !o.types.hidden.includes(v);
+          return `<div class="bko-row" data-bko-type="${esc(v)}">
+            <label class="bko-on"><input type="checkbox"${on ? " checked" : ""}${locked ? " disabled" : ""} aria-label="Offer ${esc(d)}" /><span>${locked ? "Always on" : "Offer"}</span></label>
+            <input type="text" class="bko-input" value="${esc(name)}" maxlength="${LIM.typeLabel}" aria-label="Wording for ${esc(d)}" />
+            ${name !== d ? `<small class="bko-std">standard: ${esc(d)}</small>` : ""}
+          </div>`;
+        };
+        const paint = () => {
+          const o = window.bkoptGet();
+          const sessRow = (s) => {
+            const a = o.sessions.adjust[s.key] || 0;
+            return `<div class="bko-row" data-bko-session="${s.key}">
+              <label class="bko-on"><input type="checkbox"${o.sessions.hidden.includes(s.key) ? "" : " checked"} aria-label="Offer ${esc(s.name)}" /><span>${esc(s.label)}</span></label>
+              <label class="bko-money"><span>Price change ₹</span><input type="number" class="bko-input bko-num" step="100" value="${a || ""}" placeholder="0" aria-label="Price change for ${esc(s.name)}, in rupees" /></label>
+            </div>`;
+          };
+          const addonRow = (a) => `<div class="bko-row" data-bko-addon="${esc(a.id)}">
+            <input type="text" class="bko-input" value="${esc(a.label)}" maxlength="${LIM.addonLabel}" aria-label="Name of the extra" />
+            <label class="bko-money"><span>₹</span><input type="number" class="bko-input bko-num" min="1" step="100" value="${a.price}" aria-label="Price of ${esc(a.label)}, in rupees" /></label>
+            <button type="button" class="linkish muted" data-bko-del="addon">Remove</button>
+          </div>`;
+          card.innerHTML = `
+            <h3 id="bookOptsTitle">What the booking page offers</h3>
+            <p class="studio-note">Choose the project types, the session lengths and the extra deliverables a client sees. A price change here moves the quote, the 50/50 payment split, the emailed summary and the contract with it. Nothing here touches test shoots or campaign briefs.</p>
+
+            <h4 class="bko-h">Desired project type</h4>
+            <p class="studio-note">Tick the ones to offer and reword any you like. Test shoot and Other stay on (Other lets a client describe the project in their own words).</p>
+            ${window.BKOPT_TYPES.map(typeRow).join("")}
+            ${o.types.custom.map((c) => `<div class="bko-row" data-bko-custom="1"><span class="bko-tag">Yours</span><input type="text" class="bko-input" value="${esc(c)}" maxlength="${LIM.typeLabel}" aria-label="Your own project type" /><button type="button" class="linkish muted" data-bko-del="custom">Remove</button></div>`).join("")}
+            <div class="bko-row bko-new">
+              <input type="text" id="bkoNewType" class="bko-input" maxlength="${LIM.typeLabel}" placeholder="Add a project type of your own" aria-label="A project type to add" />
+              <button type="button" class="admin-cal-btn" id="bkoAddType">Add</button>
+            </div>
+
+            <h4 class="bko-h">Full day and half day</h4>
+            <p class="studio-note">The times stay as they are. Choose whether each is offered, and what it adds to (or, with a minus sign, takes off) the package price of a paid booking. Leave it empty for the package price as listed. “Flexible” and a custom call time carry no change.</p>
+            ${window.BKOPT_SESSIONS.map(sessRow).join("")}
+
+            <h4 class="bko-h">Extra deliverables</h4>
+            <p class="studio-note">Things a client can add to their package, each with its price. They are added to the quote and named in the email and the contract. A client can also type something else they want, which you quote by email.</p>
+            ${o.addons.length ? o.addons.map(addonRow).join("") : `<p class="studio-note">None yet. Add one below, for example “10 more retouched photos”.</p>`}
+            <div class="bko-row bko-new">
+              <input type="text" id="bkoNewAddonLabel" class="bko-input" maxlength="${LIM.addonLabel}" placeholder="Add an extra, e.g. 10 more retouched photos" aria-label="An extra deliverable to add" />
+              <label class="bko-money"><span>₹</span><input type="number" id="bkoNewAddonPrice" class="bko-input bko-num" min="1" step="100" placeholder="Price" aria-label="Its price, in rupees" /></label>
+              <button type="button" class="admin-cal-btn" id="bkoAddAddon">Add</button>
+            </div>
+
+            <div class="bko-foot">
+              <span id="bkoStatus" role="status">Saved on this computer as you change it. Press Publish now to show it on the site.</span>
+              <button type="button" class="linkish muted" id="bkoReset">Put everything back to standard</button>
+            </div>`;
+        };
+        // One set of listeners on the card: it is painted again after every change.
+        card.addEventListener("change", (e) => {
+          if (!e.target.matches("input") || e.target.closest(".bko-new")) return;
+          const bad = problem();
+          if (bad) { toast(bad); say(`Not saved yet — ${bad}`, false); return; }
+          commit(read(), "Kept.");
+        });
+        card.addEventListener("click", (e) => {
+          const del = e.target.closest("[data-bko-del]");
+          if (del) { del.closest(".bko-row").remove(); const bad = problem(); if (bad) { paint(); refuse(bad); return; } commit(read(), "Removed."); return; }
+          if (e.target.closest("#bkoAddType")) {
+            const t = ($("#bkoNewType")?.value || "").replace(/\s+/g, " ").trim();
+            if (!t) { refuse("Type the project type to add first."); return; }
+            if (window.bkoptTypeList().some((x) => x.label.toLowerCase() === t.toLowerCase() || x.value.toLowerCase() === t.toLowerCase())) { refuse("That one is already on the list."); return; }
+            if (window.bkoptGet().types.custom.length >= LIM.custom) { refuse(`Up to ${LIM.custom} of your own project types.`); return; }
+            const bad = problem(); if (bad) { refuse(bad); return; }
+            const cur = read(); cur.types.custom.push(t); commit(cur, `“${t}” added.`);
+            return;
+          }
+          if (e.target.closest("#bkoAddAddon")) {
+            const label = ($("#bkoNewAddonLabel")?.value || "").replace(/\s+/g, " ").trim(), price = Number($("#bkoNewAddonPrice")?.value);
+            if (!label) { refuse("Type what the extra is first."); return; }
+            if (!Number.isFinite(price) || price <= 0 || price > LIM.money) { refuse("Give it a price above ₹0."); return; }
+            if (window.bkoptGet().addons.length >= LIM.addons) { refuse(`Up to ${LIM.addons} extras.`); return; }
+            const bad = problem(); if (bad) { refuse(bad); return; }
+            const cur = read(); cur.addons.push({ label, price }); commit(cur, `“${label}” added at ₹${price.toLocaleString("en-IN")}.`);
+            return;
+          }
+          if (e.target.closest("#bkoReset")) {
+            if (!confirm("Put the project types, session lengths and extra deliverables back to the standard ones? Anything you have set here is lost.")) return;
+            commit({}, "Back to the standard lists.");
+          }
+        });
+        card.addEventListener("keydown", (e) => {
+          if (e.key !== "Enter" || !e.target.matches("input")) return;
+          e.preventDefault();
+          const add = e.target.closest(".bko-new")?.querySelector("button");
+          if (add) add.click(); else e.target.blur();
+        });
+        paint();
+      }
+    }
+
     renderAdminPackagesEditor();
     renderAdminGrid();
     renderRoster();

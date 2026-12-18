@@ -1289,6 +1289,70 @@ try {
       if (lim.at !== undefined && !(Number(lim.at) > 0)) fail("testShootLimits.at must be a timestamp");
     }
   }
+  // What the booking page offers: project types, the length of session and extra deliverables (Dec 2026). The app
+  // reads a malformed list as "the standard one", so a typo here would quietly undo a price the studio set, or put a
+  // wrong extra in front of a client; fail it instead. The standard names mirror BKOPT_TYPES in app.js.
+  if (cal.bookingOptions !== undefined) {
+    const bo = cal.bookingOptions;
+    const isObj = (x) => x && typeof x === "object" && !Array.isArray(x);
+    const standardTypes = new Set(["Model Portfolio / Comp Card", "Fashion Editorial", "Fitness & Athletic", "Sports Action", "Designer / Stylist / Make-up Portfolio", "Creative Shoot", "Commercial Campaign", "Selective Collaboration (TFP)", "Other"]);
+    const lockedTypes = new Set(["Selective Collaboration (TFP)", "Other"]);
+    const sessionKeys = new Set(["full", "halfAm", "halfPm"]);
+    const money = (n) => Number.isInteger(n) && Math.abs(n) <= 1000000;
+    const text = (s, max) => typeof s === "string" && s.trim() !== "" && s.length <= max;
+    if (!isObj(bo)) fail("CALENDAR_SETTINGS.bookingOptions must be an object");
+    else {
+      if (bo.at !== undefined && !(Number(bo.at) > 0)) fail("bookingOptions.at must be a timestamp");
+      const t = bo.types;
+      if (t !== undefined) {
+        if (!isObj(t)) fail("bookingOptions.types must be an object");
+        else {
+          for (const v of Array.isArray(t.hidden) ? t.hidden : []) {
+            if (!standardTypes.has(v)) fail(`bookingOptions.types.hidden names a project type that does not exist: ${JSON.stringify(v)}`);
+            else if (lockedTypes.has(v)) fail(`bookingOptions.types.hidden hides "${v}", which the booking form needs`);
+          }
+          for (const [v, l] of Object.entries(isObj(t.labels) ? t.labels : {})) {
+            if (!standardTypes.has(v)) fail(`bookingOptions.types.labels rewords a project type that does not exist: ${JSON.stringify(v)}`);
+            if (!text(l, 60)) fail(`bookingOptions.types.labels["${v}"] must be 1-60 characters`);
+          }
+          const own = Array.isArray(t.custom) ? t.custom : [];
+          if (own.length > 12) fail(`bookingOptions.types.custom has ${own.length} project types; the limit is 12`);
+          const seen = new Set([...standardTypes].map((s) => s.toLowerCase()));
+          for (const c of own) {
+            if (!text(c, 60)) { fail(`bookingOptions.types.custom has an entry that is not 1-60 characters: ${JSON.stringify(c)}`); continue; }
+            if (seen.has(c.trim().toLowerCase())) fail(`bookingOptions.types.custom lists "${c}" twice, or it repeats a standard project type`);
+            seen.add(c.trim().toLowerCase());
+          }
+        }
+      }
+      const ses = bo.sessions;
+      if (ses !== undefined) {
+        if (!isObj(ses)) fail("bookingOptions.sessions must be an object");
+        else {
+          for (const [k, n] of Object.entries(isObj(ses.adjust) ? ses.adjust : {})) {
+            if (!sessionKeys.has(k)) fail(`bookingOptions.sessions.adjust has a session that does not exist: ${JSON.stringify(k)}`);
+            else if (!money(n)) fail(`bookingOptions.sessions.adjust.${k} must be a whole number of rupees (up to 1,000,000 either way), not ${JSON.stringify(n)}`);
+          }
+          for (const k of Array.isArray(ses.hidden) ? ses.hidden : []) if (!sessionKeys.has(k)) fail(`bookingOptions.sessions.hidden names a session that does not exist: ${JSON.stringify(k)}`);
+        }
+      }
+      if (bo.addons !== undefined) {
+        if (!Array.isArray(bo.addons)) fail("bookingOptions.addons must be a list");
+        else {
+          if (bo.addons.length > 12) fail(`bookingOptions.addons has ${bo.addons.length} extras; the limit is 12`);
+          const ids = new Set();
+          for (const a of bo.addons) {
+            if (!isObj(a)) { fail("bookingOptions.addons has an entry that is not an object"); continue; }
+            if (typeof a.id !== "string" || !/^[a-z0-9]{3,24}$/i.test(a.id)) fail(`an extra deliverable has an id that is not 3-24 letters or digits: ${JSON.stringify(a.id)}`);
+            else if (ids.has(a.id)) fail(`two extra deliverables share the id ${a.id}`);
+            else ids.add(a.id);
+            if (!text(a.label, 80)) fail(`an extra deliverable needs a name of 1-80 characters: ${JSON.stringify(a.label)}`);
+            if (!Number.isInteger(a.price) || a.price < 1 || a.price > 1000000) fail(`the extra deliverable "${a.label}" needs a price of ₹1 to ₹1,000,000, not ${JSON.stringify(a.price)}`);
+          }
+        }
+      }
+    }
+  }
   // Every photo a saved book or model portfolio names still exists (by the
   // first part of its id, the way the builders now look them up).
   const photoBases = new Set();

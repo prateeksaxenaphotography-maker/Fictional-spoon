@@ -3544,6 +3544,15 @@ html.theme-dark .pp-save-state.is-live { color: #6ee7b7; }
 .tm-home-write { margin-top: 56px; }
 .tm-fullform { margin-top: var(--sp-3); }
 
+/* The booking form's extra deliverables: ticked boxes with their price at the right, and the box for anything else.
+   The studio sets the list on the Calendar page (Booking page tab). */
+.bk-extras { margin: 6px 0 10px; }
+.bk-addons { border: 1px solid var(--line); border-radius: var(--r-md); padding: var(--sp-3) var(--sp-4); margin: 0 0 var(--sp-3); background: var(--paper); }
+.bk-addons legend { font-family: "Archivo", sans-serif; font-size: var(--font-sm); font-weight: 700; padding: 0 8px; color: var(--ink); }
+.bk-addon { align-items: center; }
+.bk-addon > span { flex: 1 1 auto; }
+.bk-addon strong { margin-left: auto; white-space: nowrap; font-family: var(--mono-font); font-size: var(--font-sm); color: var(--ink); }
+
 .tm-card {
   position: relative; margin: 0; padding: var(--sp-5) var(--sp-4) var(--sp-4);
   background: var(--bone); border: 1px solid var(--line); border-radius: var(--r-md);
@@ -5004,3 +5013,18 @@ main:has(#bookingForm[hidden]) #talkSubmitBtn, main:has(#bookingForm[hidden]) .b
      number for one") were 19–22px: a little padding brings them to a finger. */
   .orig-how summary, .ts-more summary { padding-block: 11px; }
 }
+
+/* ---- Calendar page, Booking page tab: "What the booking page offers" (project types, full / half day, extra deliverables).
+   Plain rows of a tick, a wording box and a price box; the card itself is the studio's usual .studio-card. */
+.bko .bko-h { margin: 22px 0 4px; font-size: var(--font-md, 16px); }
+.bko .studio-note { margin: 0 0 10px; }
+.bko-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 6px 0; border-top: 1px solid var(--line); }
+.bko-on { display: flex; align-items: center; gap: 8px; flex: 0 1 260px; min-width: 120px; font-size: 13px; cursor: pointer; }
+.bko-on input { width: 17px; height: 17px; accent-color: var(--accent-text); flex: none; }
+.bko-input { flex: 1 1 220px; min-width: 0; padding: 8px 10px; border: 1px solid var(--line-2, var(--line)); border-radius: 6px; background: var(--paper); color: var(--ink); font: inherit; font-size: 14px; }
+.bko-num { flex: 0 0 120px; }
+.bko-money { display: flex; align-items: center; gap: 6px; font-family: var(--mono-font); font-size: 12px; color: var(--ink-soft); }
+.bko-tag { flex: 0 1 260px; min-width: 120px; font-family: var(--mono-font); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--accent-text); }
+.bko-std { flex-basis: 100%; font-size: 11px; color: var(--ink-soft); }
+.bko-new { border-top-style: dashed; }
+.bko-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12px; color: var(--ink-soft); }
