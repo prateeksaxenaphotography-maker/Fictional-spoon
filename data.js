@@ -4015,12 +4015,31 @@ window.WPS_DATA = {
     ],
     "paymentScheduleType": "503020",
     "productionScheduleType": "503020",
-    "updatedAt": 1797575105782,
-    "syncedAt": 1797575105782,
+    "updatedAt": 1797575222948,
+    "syncedAt": 1797575222948,
     "testShootLimits": {
       "default": 3,
       "months": {},
       "at": 1795413442724
+    },
+    "bookingOptions": {
+      "types": {
+        "hidden": [],
+        "labels": {},
+        "custom": []
+      },
+      "sessions": {
+        "adjust": {},
+        "hidden": []
+      },
+      "addons": [
+        {
+          "id": "xmxslvdfs0",
+          "label": "Extra photos to be edited",
+          "price": 500
+        }
+      ],
+      "at": 1797575215815
     }
   },
   "INVITE_CODES": [
