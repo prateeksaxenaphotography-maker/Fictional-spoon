@@ -4015,8 +4015,8 @@ window.WPS_DATA = {
     ],
     "paymentScheduleType": "503020",
     "productionScheduleType": "503020",
-    "updatedAt": 1797589681053,
-    "syncedAt": 1797589681053,
+    "updatedAt": 1797589784908,
+    "syncedAt": 1797589784908,
     "testShootLimits": {
       "default": 3,
       "months": {},
@@ -4074,23 +4074,63 @@ window.WPS_DATA = {
   "PROMO_CODES": {
     "#f915367ff959b140a003": {
       "flat": 500,
-      "label": "Flat ₹500 Off Instant Savings"
+      "label": "Flat ₹500 Off Instant Savings",
+      "includeAddons": false,
+      "homeStudioDiscount": {
+        "type": "none"
+      },
+      "active": true,
+      "freeExtras": [
+        "xmxslvdfs0"
+      ]
     },
     "#1d069df3fe6fdfed9a57": {
       "flat": 1000,
-      "label": "Flat ₹1,000 Off Instant Savings"
+      "label": "Flat ₹1,000 Off Instant Savings",
+      "includeAddons": false,
+      "homeStudioDiscount": {
+        "type": "none"
+      },
+      "active": true,
+      "freeExtras": [
+        "xmxslvdfs0"
+      ]
     },
     "#37c15c4275c84f574057": {
       "pct": 10,
-      "label": "10% Off First Commercial Booking"
+      "label": "10% Off First Commercial Booking",
+      "includeAddons": false,
+      "homeStudioDiscount": {
+        "type": "none"
+      },
+      "active": true,
+      "freeExtras": [
+        "xmxslvdfs0"
+      ]
     },
     "#156de6ef2e2631aca872": {
       "pct": 15,
-      "label": "15% Off Noida / Delhi NCR Shoots"
+      "label": "15% Off Noida / Delhi NCR Shoots",
+      "includeAddons": false,
+      "homeStudioDiscount": {
+        "type": "none"
+      },
+      "active": true,
+      "freeExtras": [
+        "xmxslvdfs0"
+      ]
     },
     "#2501f9458a1245090209": {
       "pct": 20,
-      "label": "20% Off Studio Production Campaigns"
+      "label": "20% Off Studio Production Campaigns",
+      "includeAddons": false,
+      "homeStudioDiscount": {
+        "type": "none"
+      },
+      "active": true,
+      "freeExtras": [
+        "xmxslvdfs0"
+      ]
     },
     "#a859c373f3c8c4b31fb0": {
       "pct": 0,
@@ -4098,7 +4138,11 @@ window.WPS_DATA = {
       "includeAddons": false,
       "homeStudioDiscount": {
         "type": "free"
-      }
+      },
+      "active": true,
+      "freeExtras": [
+        "xmxslvdfs0"
+      ]
     },
     "#e9952faf1ac970c957df": {
       "pct": 0,
@@ -4248,7 +4292,7 @@ window.WPS_DATA = {
   "HOME_STUDIO_RATE_TFP": 4000,
   "SETTINGS_AT": {
     "INVITE_CODES": 1797589672592,
-    "PROMO_CODES": 1797574527512,
+    "PROMO_CODES": 1797589778643,
     "PACKAGES": 1797575090324,
     "TFP_PACKAGE": 1793989181767,
     "HOME_STUDIO_RATE": 1797575078647,
