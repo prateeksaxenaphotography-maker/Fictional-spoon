@@ -2639,8 +2639,8 @@ window.WPS_DATA = {
           "id": "muccmrtlo2j6s7-24",
           "url": "photos/mubczus1xaoo4q/muccmrtlo2j6s7-25.jpg",
           "objectPosition": "center",
-          "angle": "back",
           "excludeFromCompCard": true,
+          "angle": "back",
           "usage": "portfolio",
           "small": "photos/mubczus1xaoo4q/muccmrtlo2j6s7-25@480.jpg",
           "medium": "photos/mubczus1xaoo4q/muccmrtlo2j6s7-25@960.jpg"
@@ -2649,8 +2649,8 @@ window.WPS_DATA = {
           "id": "muccmrxvgwjmbb-25",
           "url": "photos/mubczus1xaoo4q/muccmrxvgwjmbb-26.jpg",
           "objectPosition": "center",
-          "angle": "back",
           "excludeFromCompCard": true,
+          "angle": "back",
           "usage": "portfolio",
           "small": "photos/mubczus1xaoo4q/muccmrxvgwjmbb-26@480.jpg",
           "medium": "photos/mubczus1xaoo4q/muccmrxvgwjmbb-26@960.jpg"
@@ -2659,8 +2659,8 @@ window.WPS_DATA = {
           "id": "muccms4j2bgcj0-26",
           "url": "photos/mubczus1xaoo4q/muccms4j2bgcj0-27.jpg",
           "objectPosition": "center",
-          "angle": "front",
           "excludeFromCompCard": true,
+          "angle": "front",
           "usage": "portfolio",
           "small": "photos/mubczus1xaoo4q/muccms4j2bgcj0-27@480.jpg",
           "medium": "photos/mubczus1xaoo4q/muccms4j2bgcj0-27@960.jpg"
@@ -2669,8 +2669,8 @@ window.WPS_DATA = {
           "id": "muccmsc1j9b6if-27",
           "url": "photos/mubczus1xaoo4q/muccmsc1j9b6if-28.jpg",
           "objectPosition": "center",
-          "angle": "front",
           "excludeFromCompCard": true,
+          "angle": "front",
           "usage": "portfolio",
           "small": "photos/mubczus1xaoo4q/muccmsc1j9b6if-28@480.jpg",
           "medium": "photos/mubczus1xaoo4q/muccmsc1j9b6if-28@960.jpg"
@@ -2679,8 +2679,8 @@ window.WPS_DATA = {
           "id": "muccmsk44qxax1-28",
           "url": "photos/mubczus1xaoo4q/muccmsk44qxax1-29.jpg",
           "objectPosition": "center",
-          "angle": "front",
           "excludeFromCompCard": true,
+          "angle": "front",
           "usage": "portfolio",
           "small": "photos/mubczus1xaoo4q/muccmsk44qxax1-29@480.jpg",
           "medium": "photos/mubczus1xaoo4q/muccmsk44qxax1-29@960.jpg"
@@ -3985,10 +3985,10 @@ window.WPS_DATA = {
       "2026-12-31::NP-20261207-170743-R6CY",
       "2026-12-31::Prateek"
     ],
-    "paymentScheduleType": "5050",
+    "paymentScheduleType": "503020",
     "productionScheduleType": "503020",
-    "updatedAt": 1797356087930,
-    "syncedAt": 1797356087930,
+    "updatedAt": 1797571537032,
+    "syncedAt": 1797571537032,
     "testShootLimits": {
       "default": 3,
       "months": {},
@@ -4160,7 +4160,7 @@ window.WPS_DATA = {
     "name": "Test Shoot / TFP Collaboration",
     "specs": "Full Proofing Gallery + 3 Retouched Master Clicks Per Look (No RAW files delivered)"
   },
-  "HOME_STUDIO_RATE": 1000,
+  "HOME_STUDIO_RATE": 3000,
   "PORTFOLIO_PDF": {
     "enabled": false,
     "price": 300,
@@ -4230,7 +4230,7 @@ window.WPS_DATA = {
       }
     },
     "border": {
-      "on": true,
+      "on": false,
       "width": 0.5,
       "inset": 6,
       "color": "#141416"
@@ -4260,8 +4260,8 @@ window.WPS_DATA = {
     "PROMO_CODES": 1793989088243,
     "PACKAGES": 1797264720106,
     "TFP_PACKAGE": 1793989181767,
-    "HOME_STUDIO_RATE": 1793989181767,
-    "PORTFOLIO_PDF": 1797355984071,
+    "HOME_STUDIO_RATE": 1797571523140,
+    "PORTFOLIO_PDF": 1797356484525,
     "HOME_SLIDESHOW": 1791474369889,
     "BOOK_PICTURES": 1795976589483,
     "STUDIO": 0,
@@ -4556,7 +4556,7 @@ window.WPS_DATA = {
         "key": "harshit-maindola",
         "name": "Harshit Maindola",
         "talent": "Harshit Maindola",
-        "height": "6'3\"",
+        "height": "6'3",
         "chest": "38–40 in",
         "chestLabel": "Chest",
         "waist": "30 in",
@@ -4652,7 +4652,7 @@ window.WPS_DATA = {
       {
         "key": "kunaal-raghav",
         "name": "Kunaal Raghav",
-        "talent": "Kunaal Raghav (https://www.instagram.com/kunaal_raghav07/?hl=en)",
+        "talent": "Kunaal Raghav (@https://www.instagram.com/kunaal_raghav07/?hl=en)",
         "height": "6'1\"",
         "chest": "39 in",
         "chestLabel": "Chest",
@@ -5058,7 +5058,7 @@ window.WPS_DATA = {
         "key": "sumitt-verma",
         "name": "Sumitt Verma",
         "talent": "Sumitt Verma (https://www.instagram.com/sumitt.verma03/?hl=en)",
-        "height": "5'10\"",
+        "height": "5'10",
         "chest": "",
         "chestLabel": "Chest",
         "waist": "",
@@ -5124,6 +5124,98 @@ window.WPS_DATA = {
   },
   "MODEL_PDFS": {
     "versions": [
+      {
+        "id": "mp_mxozn7ai_p1zuu",
+        "shootId": "comp-card-Sohit%20Yaduvanshi%20(https%3A%2F%2Fwww.instagram.com%2Fsohit7fx%2F%3Fhl%3Den)",
+        "modelKey": "sohit",
+        "name": "Trail 1",
+        "updatedAt": 1797356484523,
+        "spec": {
+          "pages": 1,
+          "count": 5,
+          "perPage": [
+            5
+          ],
+          "span": {
+            "mxoy64tim0hi73-7": 1
+          },
+          "firstPage": 0,
+          "picks": [
+            "mxoy64tim0hi73-7",
+            "mxox9341rmpwoh-2",
+            "mxox92nbld0eeb-0",
+            "mxoz880nvcs8rn-8",
+            "mxoy5zr3s3tet8-6"
+          ],
+          "cleared": [],
+          "lead": "mxoz880nvcs8rn-8",
+          "cover": true,
+          "coverId": "mxox93ecmlifom-3",
+          "coverStyle": "framed",
+          "tags": [
+            true
+          ],
+          "tagPlace": "in",
+          "tagAlign": "left",
+          "layout": "equal",
+          "layouts": [
+            "equal"
+          ],
+          "cols": [
+            0
+          ],
+          "bigAt": [
+            ""
+          ],
+          "detailsAlign": "centre",
+          "statsAlign": "centre",
+          "contactAlign": "centre",
+          "nameOn": false,
+          "nameAlign": "left",
+          "contactOn": {
+            "instagram": true
+          },
+          "statsOn": {
+            "height": true
+          },
+          "spacing": "narrow",
+          "order": [
+            "mxoz880nvcs8rn-8",
+            "mxoy64tim0hi73-7",
+            "mxoy5zr3s3tet8-6",
+            "mxox92nbld0eeb-0",
+            "mxox9341rmpwoh-2"
+          ],
+          "fewerOnTop": false,
+          "adjust": {
+            "mxoy64tim0hi73-7": {
+              "x": 0.5,
+              "y": 0.35,
+              "zoom": 1
+            },
+            "mxoz880nvcs8rn-8": {
+              "x": 0.5,
+              "y": 0.35,
+              "zoom": 1.00898501691638
+            },
+            "mxoy5zr3s3tet8-6": {
+              "x": 0.5,
+              "y": 0.35,
+              "zoom": 1
+            },
+            "mxox92nbld0eeb-0": {
+              "x": 0.5,
+              "y": 0,
+              "zoom": 1
+            },
+            "mxox9341rmpwoh-2": {
+              "x": 0.5,
+              "y": 0.35,
+              "zoom": 1
+            }
+          }
+        }
+      },
       {
         "id": "mp_muibi3wg_q4nmp",
         "shootId": "comp-card-Atharv%20Sharma%20(https%3A%2F%2Fwww.instagram.com%2Fectogainsss%2F%3Fhl%3Den)",
