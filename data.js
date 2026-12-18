@@ -4015,8 +4015,8 @@ window.WPS_DATA = {
     ],
     "paymentScheduleType": "503020",
     "productionScheduleType": "503020",
-    "updatedAt": 1797589043951,
-    "syncedAt": 1797589043951,
+    "updatedAt": 1797589329594,
+    "syncedAt": 1797589329594,
     "testShootLimits": {
       "default": 3,
       "months": {},
@@ -4043,60 +4043,6 @@ window.WPS_DATA = {
     }
   },
   "INVITE_CODES": [
-    {
-      "code": "#f7ebace84610f356cf8f",
-      "desc": "Default photographer unlock code for Instagram DMs",
-      "location": "",
-      "venueCost": null
-    },
-    {
-      "code": "#2e576aa0e269ddc4d2f3",
-      "desc": "Test shoot unlock pass for agency models",
-      "location": "",
-      "venueCost": null
-    },
-    {
-      "code": "#66f0c672286dbeebf612",
-      "desc": "Photographer direct unlock code",
-      "location": "Home Studio, Sector 46, Noida",
-      "venueCost": null,
-      "homeStudioDiscount": {
-        "type": "free"
-      },
-      "shootTo": "2026-12-31",
-      "deliverables": "Full Proof Gallery + 3 clicks per look Retouched"
-    },
-    {
-      "code": "#bc436a1e63a8368cc4f5",
-      "desc": "Photographer direct unlock code",
-      "location": "Noida, Sector-46",
-      "venueCost": 4000,
-      "homeStudioDiscount": {
-        "type": "pct",
-        "value": 10
-      }
-    },
-    {
-      "code": "#d78fd65765d53744297a",
-      "desc": "Photographer direct unlock code",
-      "location": "Home Studio, Sector 46, Noida",
-      "venueCost": 3000
-    },
-    {
-      "code": "#5390b153f0693874f00b",
-      "desc": "for year 2026",
-      "location": "Home studio, sector 46, Noida",
-      "venueCost": null,
-      "homeStudioDiscount": {
-        "type": "free"
-      },
-      "startDate": "2026-10-15",
-      "endDate": "2026-12-31",
-      "shootFrom": "2026-10-20",
-      "shootTo": "2026-12-30",
-      "allowFullMonth": true,
-      "deliverables": "Full gallery + 3 clicks retouched per look"
-    },
     {
       "code": "#a4b2e7e3f958c518814b",
       "desc": "Photographer direct unlock code",
@@ -4286,7 +4232,7 @@ window.WPS_DATA = {
   },
   "HOME_STUDIO_RATE_TFP": 4000,
   "SETTINGS_AT": {
-    "INVITE_CODES": 1795519672632,
+    "INVITE_CODES": 1797589317652,
     "PROMO_CODES": 1797574527512,
     "PACKAGES": 1797575090324,
     "TFP_PACKAGE": 1793989181767,
