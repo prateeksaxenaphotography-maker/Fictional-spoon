@@ -4015,8 +4015,8 @@ window.WPS_DATA = {
     ],
     "paymentScheduleType": "503020",
     "productionScheduleType": "503020",
-    "updatedAt": 1797692070704,
-    "syncedAt": 1797692070704,
+    "updatedAt": 1797696609934,
+    "syncedAt": 1797696609934,
     "testShootLimits": {
       "default": 3,
       "months": {},
@@ -4160,6 +4160,8 @@ window.WPS_DATA = {
       "name": "Basic Test / Comp Card",
       "price": 6000,
       "specs": "20 Proof Clicks + 0 Retouched (No RAW files delivered)",
+      "hours": 4,
+      "altPrice": 8000,
       "studioFee": 0
     },
     {
@@ -4167,6 +4169,8 @@ window.WPS_DATA = {
       "name": "Mini Portfolio",
       "price": 8000,
       "specs": "25 Proof Clicks + 3-5 Retouched Clicks (No RAW files delivered)",
+      "hours": 4,
+      "altPrice": 10000,
       "studioFee": 0
     },
     {
@@ -4174,6 +4178,8 @@ window.WPS_DATA = {
       "name": "Standard Editorial Portfolio",
       "price": 25000,
       "specs": "50 Unedited + 8-12 Retouched Clicks (No RAW files delivered)",
+      "hours": 8,
+      "altPrice": 25000,
       "studioFee": 0
     },
     {
@@ -4181,6 +4187,8 @@ window.WPS_DATA = {
       "name": "Premium Brand Campaign",
       "price": 50000,
       "specs": "100 Unedited + 15-25 Retouched Clicks (No RAW files delivered)",
+      "hours": 8,
+      "altPrice": 50000,
       "studioFee": 0
     },
     {
@@ -4188,6 +4196,8 @@ window.WPS_DATA = {
       "name": "High-End Full Day Production",
       "price": 75000,
       "specs": "Full Gallery + 30+ Retouched Master Assets (No RAW files delivered)",
+      "hours": 8,
+      "altPrice": 75000,
       "studioFee": 0
     }
   ],
@@ -4295,7 +4305,7 @@ window.WPS_DATA = {
   "SETTINGS_AT": {
     "INVITE_CODES": 1797692066944,
     "PROMO_CODES": 1797589778643,
-    "PACKAGES": 1797683091212,
+    "PACKAGES": 1797696600681,
     "TFP_PACKAGE": 1793989181767,
     "HOME_STUDIO_RATE": 1797575078647,
     "PORTFOLIO_PDF": 1797356484525,
