@@ -4015,12 +4015,12 @@ window.WPS_DATA = {
     ],
     "paymentScheduleType": "503020",
     "productionScheduleType": "503020",
-    "updatedAt": 1797683115251,
-    "syncedAt": 1797683115251,
+    "updatedAt": 1797692070704,
+    "syncedAt": 1797692070704,
     "testShootLimits": {
       "default": 3,
       "months": {},
-      "at": 1795413442724
+      "at": 1797685538536
     },
     "bookingOptions": {
       "types": {
@@ -4293,7 +4293,7 @@ window.WPS_DATA = {
   },
   "HOME_STUDIO_RATE_TFP": 4000,
   "SETTINGS_AT": {
-    "INVITE_CODES": 1797589672592,
+    "INVITE_CODES": 1797692066944,
     "PROMO_CODES": 1797589778643,
     "PACKAGES": 1797683091212,
     "TFP_PACKAGE": 1793989181767,
