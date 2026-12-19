@@ -8041,13 +8041,14 @@ window.resolveContractArchive = function(version) {
                 </div>
 
 `;
-    // Each line of the drop-down carries its own studio price (Dec 2026).
-    const studioPriceWords = (p) => { const f = window.getHomeStudioRateFor(p, false); return f > 0 ? `studio +₹${f.toLocaleString("en-IN")}` : "studio included"; };
+    // A line of the list is the package and what they get (the owner, Dec 2026); the price is in the quote below. The
+    // "(No RAW files delivered)" each one ends with is left to the card under the list, so the line fits its box.
+    window.packageLine = (p) => [p.name, String(p.specs || "").replace(/\s*\(no raw files delivered\)/i, "").trim()].filter(Boolean).join(" · ");
     const packageBlock = `
                <div class="field-row">
                  <label class="field" id="b_budget_field" style="grid-column: 1 / -1;"><span>Package *</span><span class="field-hint">Bigger than these, or with a crew? Choose “Campaign or production” at the top.</span>
                    <select id="b_budget">
-                     ${getAdminPackages().map((p, i) => `<option value="₹${esc(p.price.toLocaleString('en-IN'))} (${esc(p.name)})"${i===0?' selected':''}>₹${esc(p.price.toLocaleString('en-IN'))} · ${esc(p.name)} · ${studioPriceWords(p)}</option>`).join("")}
+                     ${getAdminPackages().map((p, i) => `<option value="₹${esc(p.price.toLocaleString('en-IN'))} (${esc(p.name)})"${i===0?' selected':''}>${esc(window.packageLine(p))}</option>`).join("")}
                    </select>
                  </label>
                </div>

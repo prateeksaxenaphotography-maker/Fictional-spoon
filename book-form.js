@@ -1559,7 +1559,7 @@
       let rawPkgVal = "";
       if (pkgSelect) {
         if (pkgSelect.selectedIndex >= 0 && pkgSelect.options[pkgSelect.selectedIndex]) {
-          rawPkgVal = pkgSelect.options[pkgSelect.selectedIndex].text + " " + pkgSelect.options[pkgSelect.selectedIndex].value;
+          rawPkgVal = pkgSelect.options[pkgSelect.selectedIndex].value + " " + pkgSelect.options[pkgSelect.selectedIndex].text;
         } else {
           rawPkgVal = pkgSelect.value || "";
         }
@@ -2070,17 +2070,15 @@
       if (v === "Custom Timings") return customSessionMinutes() > 240 ? 8 : 4;
       return window.packageHours(pkg);
     };
-    // Each line of the package list at the price for the hours being booked. The quote reads the price off the line.
+    // Each line of the package list is the package and what they get (the owner, Dec 2026). The price for the hours
+    // being booked travels in the line's value, which the quote and the records read.
     const paintPackagePrices = () => {
       const box = $("#b_budget"), pk = getAdminPackages();
       if (!box || box.options.length !== pk.length) return;
-      const money = (n) => `₹${Number(n).toLocaleString("en-IN")}`;
       Array.from(box.options).forEach((o, i) => {
-        const p = pk[i], price = window.packagePriceFor(p, bookedHours(p)), f = window.getHomeStudioRateFor(p, false);
-        const four = window.packagePriceFor(p, 4), eight = window.packagePriceFor(p, 8);
-        const length = four === eight ? `${window.packageHours(p)} hrs` : `4 hrs ${money(four)}, 8 hrs ${money(eight)}`;
-        const value = `${money(price)} (${p.name})`;
-        const text = `${money(price)} · ${p.name} · ${length} · ${f > 0 ? `studio +${money(f)}` : "studio included"}`;
+        const p = pk[i];
+        const value = `₹${Number(window.packagePriceFor(p, bookedHours(p))).toLocaleString("en-IN")} (${p.name})`;
+        const text = window.packageLine(p);
         if (o.value !== value) o.value = value;
         if (o.textContent !== text) o.textContent = text;
       });
@@ -2682,9 +2680,7 @@
           const show = !!pkg && known && !isCollab && !brandBrief;
           picked.hidden = !show;
           if (show) {
-            const four = window.packagePriceFor(pkg, 4), eight = window.packagePriceFor(pkg, 8);
-            const lengths = four === eight ? `${window.packageHours(pkg)} hours` : `4 hours ${rupees(four)} · 8 hours ${rupees(eight)}`;
-            const html = `<strong>${esc(pkg.name)}</strong><span>${esc(lengths)}</span><span>${esc(deliverablesNow(false).line || "")}</span>${pkg.delivery ? `<span>Delivered in ${esc(pkg.delivery)}</span>` : ""}<span>${fee > 0 ? `Home studio <b>+${rupees(fee)}</b>` : "Home studio included"}</span>`;
+            const html = `<strong>${esc(pkg.name)}</strong><span>${esc(deliverablesNow(false).line || "")}</span>${pkg.delivery ? `<span>Delivered in ${esc(pkg.delivery)}</span>` : ""}`;
             if (picked.dataset.html !== html) { picked.innerHTML = html; picked.dataset.html = html; }
           }
         }
