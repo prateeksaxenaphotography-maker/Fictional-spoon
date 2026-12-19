@@ -6299,14 +6299,25 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
           <span class="pk-money"><span>₹</span><input type="number" min="0" step="500"${id ? ` id="${id}"` : ""}${cls ? ` class="${cls}"` : ""} value="${fee}"${mode === "own" ? "" : " disabled"} aria-label="${esc(studioWord)} price in rupees for ${esc(who)}" /></span>
         </div>`;
       const menu = (who, items) => `<details class="pk-menu"><summary aria-label="More for ${esc(who)}">⋯</summary><div>${items}</div></details>`;
-      grid.innerHTML = `<div class="pk-row pk-head" aria-hidden="true"><span>Package</span><span>What they get</span><span>Price</span><span>${esc(studioWord)} price</span><span>Delivery</span><span></span></div>`
+      // A price for 4 hours and one for 8, and which of the two the package usually runs.
+      const priceCell = (p) => {
+        const usual = window.packageHours(p);
+        const box = (h) => `<label class="pk-money"><span>${h} hrs ₹</span><input type="number" min="1" step="1" class="pkg-edit-price${h}" value="${esc(String(window.packagePriceFor(p, h)))}" aria-label="${h} hour price in rupees for ${esc(p.name)}" /></label>`;
+        return `<div class="pk-c pk-price" data-hours="${usual}">
+          <span class="pk-lbl">Price</span>
+          ${box(4)}
+          ${box(8)}
+          <div class="pk-usual"><span>Usually</span><span class="pk-hrs" role="group" aria-label="Usual length of ${esc(p.name)}">${[4, 8].map((h) => `<button type="button" data-hrs="${h}" aria-pressed="${h === usual}">${h} hrs</button>`).join("")}</span></div>
+        </div>`;
+      };
+      grid.innerHTML = `<div class="pk-row pk-head" aria-hidden="true"><span>Package</span><span>What they get</span><span>Price: 4 or 8 hours</span><span>${esc(studioWord)} price</span><span>Delivery</span><span></span></div>`
         + pkgs.map((p, idx) => {
           const own = window.packageStudioFee(p);
           const mode = own === null ? "default" : own === 0 ? "included" : "own";
           return `<div class="admin-pkg-editor-row pk-row" data-idx="${idx}">
             ${cell("pk-name", "Package", `<textarea class="pkg-edit-name" rows="2">${esc(p.name)}</textarea>`)}
             ${cell("pk-specs", "What they get", `<textarea class="pkg-edit-specs" rows="2">${esc(p.specs)}</textarea>`)}
-            ${cell("pk-price", "Price", `<span class="pk-money"><span>₹</span><input type="number" min="1" step="1" class="pkg-edit-price" value="${esc(String(p.price))}" /></span>`)}
+            ${priceCell(p)}
             ${studioCell(mode, own === null ? std : own, p.name, "pkg-edit-studiofee", "")}
             ${cell("pk-delivery", "Delivery", `<input type="text" class="pkg-edit-delivery" value="${esc(p.delivery || "")}" placeholder="—" title="Optional, shown on the quote · e.g. 10 working days" />`)}
             ${menu(p.name, `<button type="button" data-pk="link">Copy share link</button>
@@ -6330,6 +6341,13 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
               <small>Longer shoots can be booked at your studio only. Each extra hour, or part of one, is paid up front.</small>
             </div>
           </div>`;
+      grid.querySelectorAll(".pk-hrs button").forEach((b) => {
+        b.onclick = () => {
+          b.closest(".pk-price").dataset.hours = b.dataset.hrs;
+          b.parentElement.querySelectorAll("button").forEach((o) => o.setAttribute("aria-pressed", String(o === b)));
+          commitPrices();
+        };
+      });
     }
     // Keeps what was typed or picked in the table. A box left empty or unreadable goes back to what it was.
     function commitPrices() {
@@ -6347,9 +6365,18 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
         const specs = line(q(".pkg-edit-specs")) || old.specs;
         q(".pkg-edit-name").value = name;
         q(".pkg-edit-specs").value = specs;
-        const typed = Number(q(".pkg-edit-price").value);
-        const price = Number.isInteger(typed) && typed > 0 ? typed : old.price;
-        if (price !== typed) { q(".pkg-edit-price").value = price; kept.push(`${name}: price kept at ${rupee(price)}`); }
+        const priceAt = (h) => {
+          const el = q(`.pkg-edit-price${h}`), typed = Number(el.value);
+          if (Number.isInteger(typed) && typed > 0) return typed;
+          const was = window.packagePriceFor(old, h);
+          el.value = was;
+          kept.push(`${name}: ${h} hrs price kept at ${rupee(was)}`);
+          return was;
+        };
+        const four = priceAt(4), eight = priceAt(8);
+        const hours = q(".pk-price").dataset.hours === "4" ? 4 : 8;
+        const price = hours === 4 ? four : eight, altPrice = hours === 4 ? eight : four;
+        if (eight < four) kept.push(`Check ${name}: 8 hrs is cheaper than 4 hrs`);
         const delivery = line(q(".pkg-edit-delivery"));
         const mode = q(".pk-studio").dataset.mode;
         const was = window.packageStudioFee(old);
@@ -6360,8 +6387,8 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
           fee = f !== null ? f : (was !== null ? was : getHomeStudioRate(false));
           q(".pkg-edit-studiofee").value = fee;
         }
-        if (name !== old.name || specs !== old.specs || price !== old.price || delivery !== (old.delivery || "") || fee !== was) packagesChanged = true;
-        const next = { ...old, id: `pkg_${i + 1}`, name, price, specs };
+        if (name !== old.name || specs !== old.specs || hours !== window.packageHours(old) || four !== window.packagePriceFor(old, 4) || eight !== window.packagePriceFor(old, 8) || delivery !== (old.delivery || "") || fee !== was) packagesChanged = true;
+        const next = { ...old, id: `pkg_${i + 1}`, name, price, hours, altPrice, specs };
         delete next.studioFee;
         delete next.delivery;
         if (fee !== null) next.studioFee = fee;

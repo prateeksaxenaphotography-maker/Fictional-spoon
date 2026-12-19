@@ -1157,7 +1157,7 @@ const BKOPT_LOCKED_TYPES = ["Selective Collaboration (TFP)", "Other"];
 // The three time windows the form's collaboration limits and defaults are written around, so their times stay fixed:
 // the studio chooses whether each is offered and what it adds to, or takes off, a paid booking.
 const BKOPT_SESSIONS = [
-  { key: "full", value: "Full Day (10:30 AM – 5:30 PM)", label: "Full Day Shoot (10:30 AM – 5:30 PM · 7 Hours)", name: "Full day" },
+  { key: "full", value: "Full Day (10:30 AM – 6:30 PM)", label: "Full Day Shoot (10:30 AM – 6:30 PM · 8 Hours)", name: "Full day" },
   { key: "halfAm", value: "Half Day Morning (10:30 AM – 2:30 PM)", label: "Half Day Morning (10:30 AM – 2:30 PM · 4 Hours)", name: "Half day, morning" },
   { key: "halfPm", value: "Half Day Afternoon (1:30 PM – 5:30 PM)", label: "Half Day Afternoon (1:30 PM – 5:30 PM · 4 Hours)", name: "Half day, afternoon" }
 ];
@@ -1292,18 +1292,32 @@ window.settingStamp = settingStamp;
 window.localSettingStamps = localSettingStamps;
 window.SETTINGS_KEYS = SETTINGS_KEYS;
 
+/* Every package is sold as 4 hours or 8 (Dec 2026, the owner: a price for each). `hours` is the length it usually
+   runs and `price` is the price for that length; `altPrice` is the price for the other one (absent: the same). A
+   package saved before this has no hours, so the two starter packages are 4 and the rest 8. */
+window.packageHours = function (p) {
+  const h = Number(p && p.hours);
+  return h === 4 || h === 8 ? h : (p && (p.id === "pkg_1" || p.id === "pkg_2") ? 4 : 8);
+};
+window.packagePriceFor = function (p, hours) {
+  const alt = Number(p && p.altPrice);
+  return (hours === 4 || hours === 8) && hours !== window.packageHours(p) && Number.isInteger(alt) && alt > 0 ? alt : Number(p && p.price);
+};
+
 function getAdminPackages() {
+  // The hours travel with each package from the moment it is read, so moving or deleting one cannot hand them to another.
+  const withHours = (list) => (Array.isArray(list) ? list.map((p) => (p && p.hours !== 4 && p.hours !== 8 ? { ...p, hours: window.packageHours(p) } : p)) : list);
   try {
     const saved = studioLocal("wps_custom_packages");
-    if (saved) return JSON.parse(saved);
+    if (saved) return withHours(JSON.parse(saved));
   } catch(e) {}
   // Published rates — without this a price edit in the panel changed what the
   // studio saw and nothing a client was ever quoted.
   try {
     const pub = window.WPS_DATA && window.WPS_DATA.PACKAGES;
-    if (Array.isArray(pub) && pub.length > 0) return pub;
+    if (Array.isArray(pub) && pub.length > 0) return withHours(pub);
   } catch(e) {}
-  return DEFAULT_PACKAGES;
+  return withHours(DEFAULT_PACKAGES);
 }
 
 window.getAdminPackages = getAdminPackages;
@@ -8018,11 +8032,11 @@ window.resolveContractArchive = function(version) {
                       <input type="time" id="b_time_start" value="10:30" style="width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 6px; font-family: inherit; margin-top: 4px;" />
                     </label>
                     <label style="font-size: var(--font-xs); font-weight: 700; color: var(--ink-soft);">End / Wrap Time *
-                      <input type="time" id="b_time_end" value="17:30" style="width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 6px; font-family: inherit; margin-top: 4px;" />
+                      <input type="time" id="b_time_end" value="18:30" style="width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 6px; font-family: inherit; margin-top: 4px;" />
                     </label>
                   </div>
                   <div id="b_custom_time_badge" style="margin-top: 8px; font-family: var(--mono-font); font-size: var(--font-xs); font-weight: 700; color: var(--accent-text);">
-                    ⏱️ 7 Hours Session (10:30 AM – 5:30 PM)
+                    ⏱️ 8 Hours Session (10:30 AM – 6:30 PM)
                   </div>
                 </div>
 

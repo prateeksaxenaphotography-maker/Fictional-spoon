@@ -1555,6 +1555,7 @@
       const summaryFinalAmount = $("#summaryFinalAmount");
       const calcDiscountTag = $("#calcDiscountTag");
 
+      paintPackagePrices();
       let rawPkgVal = "";
       if (pkgSelect) {
         if (pkgSelect.selectedIndex >= 0 && pkgSelect.options[pkgSelect.selectedIndex]) {
@@ -1670,6 +1671,7 @@
       // back off bookingCalc by the badge and the submit-time check, so setting
       // them any earlier would apply this pass's limits to last pass's status.
       syncDurationLimits(isCollabBooking, isValidInvite && matchedInvite && typeof matchedInvite === "object" ? (matchedInvite.session || "") : "");
+      paintSessionPrices(isCollabBooking);
 
       // Extra hours on a test shoot at the studio: read once the limits above have settled the session. Added after
       // every discount, so no code takes anything off them.
@@ -2019,7 +2021,7 @@
     /* A test shoot runs the hours included (Calendar → Prices & codes, or its invite code's own; a code that fixes the
        full day includes the day). At the studio it may be booked longer, each extra hour or part of one at the studio's
        rate, paid with the booking; anywhere else it ends at the hours included. Paid shoots keep the full range. */
-    const FULL_DAY_MINS = 7 * 60;
+    const FULL_DAY_MINS = 8 * 60;
     const tfpHoursRule = (invite) => {
       const p = getAdminTfpPackage(), own = invite && typeof invite === "object" ? invite : {};
       let hours = window.cleanTfpHours(own.hours) || p.hours;
@@ -2037,9 +2039,10 @@
     // studio's own standard day is written in instead, marked as a default
     // so the photographer knows the client did not choose it. Test shoots get
     // the half day the cap allows; the custom panel opens on the same windows.
-    const DEFAULT_SESSION_PAID = "Full Day (10:30 AM – 5:30 PM)";
+    // A paid booking left on "Flexible" runs the package's usual length.
+    const paidDefaultSession = () => (window.packageHours(pickedPackage()) === 4 ? "Half Day Morning (10:30 AM – 2:30 PM)" : "Full Day (10:30 AM – 6:30 PM)");
     const DEFAULT_SESSION_COLLAB = "Half Day Morning (10:30 AM – 2:30 PM)";
-    const defaultSessionWindow = () => (isCollabSession() ? DEFAULT_SESSION_COLLAB : DEFAULT_SESSION_PAID);
+    const defaultSessionWindow = () => (isCollabSession() ? DEFAULT_SESSION_COLLAB : paidDefaultSession());
     const hoursOf = (label) => (label.match(/\(([^)]+)\)/) || [])[1] || label;
     // Matched on the "Full Day" prefix rather than the option's exact label,
     // which carries an en dash and the hours in it — rewording those should not
@@ -2054,12 +2057,59 @@
       return `${h12}:${String(m).padStart(2, "0")} ${period}`;
     };
 
+    /* The package picked, and the hours this booking is for: a half day is 4, a full day 8, a custom window over 4
+       hours is 8, and "Flexible" is the package's usual length. */
+    const pickedPackage = () => {
+      const box = $("#b_budget"), pk = getAdminPackages();
+      return (box && box.options.length === pk.length ? pk[box.selectedIndex] : window.packageOfBudget(box?.value)) || pk[0];
+    };
+    const bookedHours = (pkg) => {
+      const v = $("#b_duration")?.value || "";
+      if (/^full\s*day/i.test(v)) return 8;
+      if (/^half\s*day/i.test(v)) return 4;
+      if (v === "Custom Timings") return customSessionMinutes() > 240 ? 8 : 4;
+      return window.packageHours(pkg);
+    };
+    // Each line of the package list at the price for the hours being booked. The quote reads the price off the line.
+    const paintPackagePrices = () => {
+      const box = $("#b_budget"), pk = getAdminPackages();
+      if (!box || box.options.length !== pk.length) return;
+      const money = (n) => `₹${Number(n).toLocaleString("en-IN")}`;
+      Array.from(box.options).forEach((o, i) => {
+        const p = pk[i], price = window.packagePriceFor(p, bookedHours(p)), f = window.getHomeStudioRateFor(p, false);
+        const four = window.packagePriceFor(p, 4), eight = window.packagePriceFor(p, 8);
+        const length = four === eight ? `${window.packageHours(p)} hrs` : `4 hrs ${money(four)}, 8 hrs ${money(eight)}`;
+        const value = `${money(price)} (${p.name})`;
+        const text = `${money(price)} · ${p.name} · ${length} · ${f > 0 ? `studio +${money(f)}` : "studio included"}`;
+        if (o.value !== value) o.value = value;
+        if (o.textContent !== text) o.textContent = text;
+      });
+    };
+    // The half and full day in the session list say what the picked package costs for them, when the two differ.
+    const paintSessionPrices = (isCollab) => {
+      const durSel = $("#b_duration");
+      if (!durSel) return;
+      const pkg = pickedPackage(), known = pricesArePublished();
+      const differs = !isCollab && known && window.packagePriceFor(pkg, 4) !== window.packagePriceFor(pkg, 8);
+      const adjust = (window.bkoptGet ? window.bkoptGet().sessions.adjust : {}) || {};
+      Array.from(durSel.options).forEach((o) => {
+        const preset = (window.BKOPT_SESSIONS || []).find((s) => s.value === o.value);
+        if (!preset || (isCollab && preset.key === "full")) return; // a test shoot's full day is worded by its own limits
+        if (!o.dataset.text) o.dataset.text = o.textContent;
+        const hours = preset.key === "full" ? 8 : 4;
+        const text = differs
+          ? `${preset.label} · ₹${Math.max(0, window.packagePriceFor(pkg, hours) + (adjust[preset.key] || 0)).toLocaleString("en-IN")}`
+          : o.dataset.text;
+        if (o.textContent !== text) o.textContent = text;
+      });
+    };
+
     // One source of truth for the length of a custom window: the badge, the
     // submit-time check and the inquiry text all read it, and a cap enforced by
     // two separate calculations is a cap that eventually disagrees with itself.
     const customSessionMinutes = () => {
       const startVal = $("#b_time_start")?.value || "10:30";
-      const endVal = $("#b_time_end")?.value || "17:30";
+      const endVal = $("#b_time_end")?.value || "18:30";
       const [sh, sm] = startVal.split(":").map(Number);
       const [eh, em] = endVal.split(":").map(Number);
       let diffMins = (eh * 60 + em) - (sh * 60 + sm);
@@ -2133,9 +2183,14 @@
 
     const formatHours = (mins) => (mins / 60).toFixed(1).replace(".0", "");
 
+    const packagePriceWords = (mins) => {
+      if (isCollabSession() || !pricesArePublished()) return "";
+      const pkg = pickedPackage(), four = window.packagePriceFor(pkg, 4), eight = window.packagePriceFor(pkg, 8);
+      return four === eight ? "" : mins > 240 ? ` · 8-hour price ${rupees(eight)}` : ` · 4-hour price ${rupees(four)}`;
+    };
     const updateCustomTimeBadge = () => {
       const startVal = $("#b_time_start")?.value || "10:30";
-      const endVal = $("#b_time_end")?.value || "17:30";
+      const endVal = $("#b_time_end")?.value || "18:30";
       const diffMins = customSessionMinutes();
       const hrs = formatHours(diffMins);
       const overCap = tooLongAway();
@@ -2146,7 +2201,7 @@
         badge.innerHTML = overCap
           ? `⚠️ ${hrs} Hours — ${esc(tooLongMessage())}`
           : hoursProblem ? `⚠️ ${esc(hoursProblem)}`
-          : `⏱️ ${hrs} Hours Session (${format12(startVal)} – ${format12(endVal)})${extra.hours ? ` · ${extraWords(extra.hours)}${extra.fee ? `, +${rupees(extra.fee)}` : ""}` : ""}`;
+          : `⏱️ ${hrs} Hours Session (${format12(startVal)} – ${format12(endVal)})${extra.hours ? ` · ${extraWords(extra.hours)}${extra.fee ? `, +${rupees(extra.fee)}` : ""}` : ""}${packagePriceWords(diffMins)}`;
         badge.style.color = overCap || hoursProblem ? "#dc2626" : "var(--accent)";
       }
     };
@@ -2217,7 +2272,7 @@
       // Say on the form what "flexible" will be recorded as, so the client is
       // not surprised by a call time they never saw.
       const flexOpt = Array.from(durSel.options).find((o) => o.value === DEFAULT_DURATION);
-      if (flexOpt) flexOpt.textContent = `Flexible / Photographer Choice (Recommended · defaults to ${hoursOf(isCollab ? DEFAULT_SESSION_COLLAB : DEFAULT_SESSION_PAID)})`;
+      if (flexOpt) flexOpt.textContent = `Flexible / Photographer Choice (Recommended · defaults to ${hoursOf(isCollab ? DEFAULT_SESSION_COLLAB : paidDefaultSession())})`;
       const note = $("#b_duration_note");
       if (note) {
         note.style.display = isCollab && !preset ? "block" : "none";
@@ -2259,6 +2314,12 @@
         if (isCollabSession() && customSessionMinutes() > currentHoursRule().hours * 60) {
           const startEl = $("#b_time_start"), endEl = $("#b_time_end");
           if (startEl && endEl) { startEl.value = "10:30"; endEl.value = "14:30"; }
+        } else if (!isCollabSession()) {
+          const startEl = $("#b_time_start"), endEl = $("#b_time_end");
+          if (startEl && endEl && !startEl.dataset.touched && !endEl.dataset.touched) {
+            startEl.value = "10:30";
+            endEl.value = window.packageHours(pickedPackage()) === 4 ? "14:30" : "18:30";
+          }
         }
         updateCustomTimeBadge();
       }
@@ -2281,8 +2342,7 @@
     $("#b_onbehalf")?.addEventListener("click", (e) => { delete e.currentTarget.dataset.auto; });
     $("#b_age")?.addEventListener("change", () => { if (window.isProductionBrief && window.isProductionBrief() && talentUnder18()) onRoleChosen(); });
     // Call and wrap times move the quote on a test shoot (extra hours).
-    $("#b_time_start")?.addEventListener("input", () => updateFields());
-    $("#b_time_end")?.addEventListener("input", () => updateFields());
+    ["#b_time_start", "#b_time_end"].forEach((id) => $(id)?.addEventListener("input", (e) => { e.currentTarget.dataset.touched = "1"; updateFields(); }));
 
     ["change", "input", "blur", "click"].forEach(evtName => {
       $("#b_type")?.addEventListener(evtName, updateFields);
@@ -2342,15 +2402,7 @@
       if (!venueWrap || !sel || !form) return;
       const spaces = window.openStudioSpaces();
       const rupees = (n) => `₹${Number(n).toLocaleString("en-IN")}`;
-      const relabelPackages = () => {
-        const box = $("#b_budget"), pk = typeof getAdminPackages === "function" ? getAdminPackages() : [];
-        if (!box || box.options.length !== pk.length) return;
-        Array.from(box.options).forEach((o, i) => {
-          const p = pk[i], f = window.getHomeStudioRateFor(p, false);
-          const text = `₹${p.price.toLocaleString("en-IN")} · ${p.name} · ${f > 0 ? `studio +${rupees(f)}` : "studio included"}`;
-          if (/^₹/.test(o.textContent) && o.textContent !== text) o.textContent = text;
-        });
-      };
+      const relabelPackages = () => paintPackagePrices();
       /* The hours the picked space keeps, and the problem with the session if it breaks them, under the session length. */
       const durSel = $("#b_duration");
       let hoursNote = null;
@@ -2630,7 +2682,9 @@
           const show = !!pkg && known && !isCollab && !brandBrief;
           picked.hidden = !show;
           if (show) {
-            const html = `<strong>${esc(pkg.name)}</strong><span>${esc(deliverablesNow(false).line || "")}</span>${pkg.delivery ? `<span>Delivered in ${esc(pkg.delivery)}</span>` : ""}<span>${fee > 0 ? `Home studio <b>+${rupees(fee)}</b>` : "Home studio included"}</span>`;
+            const four = window.packagePriceFor(pkg, 4), eight = window.packagePriceFor(pkg, 8);
+            const lengths = four === eight ? `${window.packageHours(pkg)} hours` : `4 hours ${rupees(four)} · 8 hours ${rupees(eight)}`;
+            const html = `<strong>${esc(pkg.name)}</strong><span>${esc(lengths)}</span><span>${esc(deliverablesNow(false).line || "")}</span>${pkg.delivery ? `<span>Delivered in ${esc(pkg.delivery)}</span>` : ""}<span>${fee > 0 ? `Home studio <b>+${rupees(fee)}</b>` : "Home studio included"}</span>`;
             if (picked.dataset.html !== html) { picked.innerHTML = html; picked.dataset.html = html; }
           }
         }

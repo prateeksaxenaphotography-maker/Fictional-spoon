@@ -1168,6 +1168,10 @@ try {
   if (T.extraHourRate !== undefined && !(Number.isInteger(T.extraHourRate) && T.extraHourRate >= 0 && T.extraHourRate <= 100000)) fail(`TFP_PACKAGE.extraHourRate must be a whole number of rupees (${JSON.stringify(T.extraHourRate)})`);
   // A package's own studio fee (v624): absent follows the standard rate; present it is a whole number of rupees, 0 or more.
   (Array.isArray(D.PACKAGES) ? D.PACKAGES : []).forEach((p) => {
+    if (p.hours !== undefined && p.hours !== 4 && p.hours !== 8) fail(`PACKAGES: "${p.name}" runs ${JSON.stringify(p.hours)} hours — a package is 4 or 8`);
+    if (p.altPrice !== undefined && !(Number.isInteger(p.altPrice) && p.altPrice > 0)) fail(`PACKAGES: "${p.name}" has a second price that is not a whole number of rupees (${JSON.stringify(p.altPrice)})`);
+  });
+  (Array.isArray(D.PACKAGES) ? D.PACKAGES : []).forEach((p) => {
     if (p && p.studioFee !== undefined && !(typeof p.studioFee === "number" && Number.isInteger(p.studioFee) && p.studioFee >= 0)) {
       fail(`PACKAGES: "${p.name}" has a studio fee that is not a whole number of rupees (${JSON.stringify(p.studioFee)}) — the quote would charge the wrong rental`);
     }

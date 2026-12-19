@@ -997,20 +997,23 @@ function prerenderBlocks() {
 // Every page carries the same LocalBusiness block (@id …/#identity). Prices are
 // not written into the HTML by hand — they change in the Admin Panel — so the
 // price range and the package list are merged into that block here.
-// The business block gets the studio's contact details. It deliberately gets no
-// priceRange and no offer catalogue: the studio quotes each shoot to its brief,
-// and a number published here would be read as a ceiling before any conversation.
+// The business block gets the studio's contact details. It gets no offer
+// catalogue: the studio quotes each shoot to its brief. Where a page already
+// states a "From ₹…" price range, it is corrected to the cheapest package
+// published now — typed by hand it went on saying ₹7,000 after the price fell.
 function enrichBusinessLd(html) {
   const extras = {
     currenciesAccepted: "INR",
     ...(CONFIG.email ? { email: CONFIG.email } : {}),
   };
+  const lowest = Math.min(...(Array.isArray(DATA.PACKAGES) ? DATA.PACKAGES : []).flatMap((x) => [x && x.price, x && x.altPrice]).map(Number).filter((n) => n > 0));
   return html.replace(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g, (whole, json) => {
     if (!json.includes("/#identity")) return whole;
     try {
       const o = JSON.parse(json);
       if (o["@id"] !== `${ORIGIN}/#identity`) return whole;
-      return `<script type="application/ld+json">${JSON.stringify({ ...o, ...extras }).replace(/</g, "\\u003c")}</script>`;
+      const price = o.priceRange && Number.isFinite(lowest) ? { priceRange: `From ₹${lowest.toLocaleString("en-IN")}` } : {};
+      return `<script type="application/ld+json">${JSON.stringify({ ...o, ...extras, ...price }).replace(/</g, "\\u003c")}</script>`;
     } catch { return whole; } // a block we cannot read is left exactly as it was
   });
 }

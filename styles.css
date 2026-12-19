@@ -194,7 +194,7 @@ body:has(.prerender, [data-static-path]) .loader { display: none; }
 .nav-social { margin-top: 10px; display: flex; gap: 18px; align-items: center; }
 .nav-social a { color: var(--ink-soft); transition: color .3s var(--ease), transform .2s var(--ease); display: inline-flex; align-items: center; justify-content: center; }
 .nav-social a:hover { color: var(--accent-text); transform: translateY(-2px); }
-.nav-social svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin="round"; }
+.nav-social svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 /* ---------- View transition ---------- */
 /* Tall enough to hold the footer below the fold while the page is still empty.
@@ -4956,7 +4956,7 @@ main:has(#bookingForm[hidden]) #talkSubmitBtn, main:has(#bookingForm[hidden]) .b
 .pk-saved { margin: 8px 0 0; color: var(--ok-text); font-size: 13px; font-weight: 600; }
 .pk-saved:empty { display: none; }
 .pk-table { margin-top: 14px; }
-.pk-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) 108px 316px minmax(0, .7fr) 34px; align-items: start; gap: 10px; padding: 12px 0; border-top: 1px solid var(--line); }
+.pk-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) 150px 316px minmax(0, .7fr) 34px; align-items: start; gap: 10px; padding: 12px 0; border-top: 1px solid var(--line); }
 .pk-row .pk-studio { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; }
 .pk-row .pk-studio .pk-lbl { flex-basis: 100%; }
 .pk-row .pk-studio .pk-money { width: 88px; }
@@ -4965,9 +4965,11 @@ main:has(#bookingForm[hidden]) #talkSubmitBtn, main:has(#bookingForm[hidden]) .b
 .pk-lbl { display: none; color: var(--ink-soft); font: 700 10.5px var(--mono-font); letter-spacing: .08em; text-transform: uppercase; }
 .pk-row textarea, .pk-row input[type="text"] { box-sizing: border-box; width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--ink); font: 400 13.5px/1.4 "Inter", system-ui, sans-serif; }
 .pk-row textarea { resize: none; field-sizing: content; min-height: 37px; }
-.pk-seg { display: inline-flex; align-self: flex-start; max-width: 100%; padding: 3px; border-radius: var(--r-pill); background: var(--bone-2); }
-.pk-seg button { padding: 5px 10px; border: none; border-radius: var(--r-pill); background: transparent; color: var(--ink-soft); font: 600 11.5px "Inter", system-ui, sans-serif; white-space: nowrap; cursor: pointer; }
-.pk-seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.pk-price .pk-money > span { font-size: var(--font-xs); white-space: nowrap; }
+.pk-usual { display: flex; align-items: center; gap: 6px; color: var(--ink-soft); font-size: var(--font-xs); }
+.pk-seg, .pk-hrs { display: inline-flex; align-self: flex-start; max-width: 100%; padding: 3px; border-radius: var(--r-pill); background: var(--bone-2); }
+.pk-seg button, .pk-hrs button { padding: 5px 10px; border: none; border-radius: var(--r-pill); background: transparent; color: var(--ink-soft); font: 600 11.5px "Inter", system-ui, sans-serif; white-space: nowrap; cursor: pointer; }
+.pk-seg button[aria-pressed="true"], .pk-hrs button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
 .pk-nofee { padding-top: 8px; color: var(--ink-soft); font-size: 13px; }
 /* A test shoot's length and extra-hour price, under its row. */
 .pk-hours { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }

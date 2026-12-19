@@ -103,6 +103,18 @@ jobs:
       - name: Build search-engine pages (albums, services, sitemap)
         run: node .github/scripts/build-seo.mjs
 
+      # The notes in the site's own code are as large as a third of it, and every
+      # visitor waited for them before anything showed. They are taken out, with
+      # the indentation, from the copy being deployed only; the repository keeps
+      # them. Nothing is renamed or rewritten, and a file that does not read back
+      # the same is left as it was (see the script). This runs after the page
+      # build, which reads app.js as written. A failure never stops a publish.
+      - name: Strip notes and spacing from the files visitors download
+        continue-on-error: true
+        run: |
+          npm install --prefix "$RUNNER_TEMP/strip" --no-audit --no-fund acorn@8.19.2
+          node .github/scripts/strip-notes.mjs "$RUNNER_TEMP/strip"
+
       # The repository root is what gets published, so everything in it was
       # being served from the studio's own domain: the never-deployed Render
       # backend and its render.yaml (exactly what someone would need to claim
