@@ -4969,6 +4969,11 @@ main:has(#bookingForm[hidden]) #talkSubmitBtn, main:has(#bookingForm[hidden]) .b
 .pk-seg button { padding: 5px 10px; border: none; border-radius: var(--r-pill); background: transparent; color: var(--ink-soft); font: 600 11.5px "Inter", system-ui, sans-serif; white-space: nowrap; cursor: pointer; }
 .pk-seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
 .pk-nofee { padding-top: 8px; color: var(--ink-soft); font-size: 13px; }
+/* A test shoot's length and extra-hour price, under its row. */
+.pk-hours { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
+.pk-hours label { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--font-xs); font-weight: 700; }
+.pk-hours .pk-money { width: 104px; }
+.pk-hours small { color: var(--ink-soft); font-size: var(--font-xs); }
 .pk-menu { position: relative; justify-self: end; }
 .pk-menu summary { display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid var(--line); border-radius: 50%; font-size: 18px; list-style: none; cursor: pointer; }
 .pk-menu summary::-webkit-details-marker { display: none; }
@@ -4987,6 +4992,7 @@ main:has(#bookingForm[hidden]) #talkSubmitBtn, main:has(#bookingForm[hidden]) .b
   .pk-row .pk-price { order: 1; }
   .pk-row .pk-delivery { order: 2; }
   .pk-row .pk-studio { order: 3; }
+  .pk-row .pk-hours { order: 3; }
   .pk-row .pk-menu { order: 4; grid-column: 1 / -1; justify-self: end; }
 }
 

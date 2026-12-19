@@ -1162,6 +1162,10 @@ try {
     if (D[key] === undefined || D[key] === null) fail(`data.js no longer publishes ${key} — clients would fall back to built-in defaults that do not match the studio's`);
   }
   if (Array.isArray(D.PACKAGES) && D.PACKAGES.length === 0) fail("PACKAGES is published as an empty list — the booking form would have nothing to quote");
+  // A test shoot's length and the extra-hour price (Dec 2026): absent, the site uses 4 hours and ₹1,000.
+  const T = D.TFP_PACKAGE || {};
+  if (T.hours !== undefined && !(typeof T.hours === "number" && T.hours >= 4 && T.hours <= 12)) fail(`TFP_PACKAGE.hours must be a number from 4 to 12 (${JSON.stringify(T.hours)})`);
+  if (T.extraHourRate !== undefined && !(Number.isInteger(T.extraHourRate) && T.extraHourRate >= 0 && T.extraHourRate <= 100000)) fail(`TFP_PACKAGE.extraHourRate must be a whole number of rupees (${JSON.stringify(T.extraHourRate)})`);
   // A package's own studio fee (v624): absent follows the standard rate; present it is a whole number of rupees, 0 or more.
   (Array.isArray(D.PACKAGES) ? D.PACKAGES : []).forEach((p) => {
     if (p && p.studioFee !== undefined && !(typeof p.studioFee === "number" && Number.isInteger(p.studioFee) && p.studioFee >= 0)) {
@@ -1210,6 +1214,8 @@ try {
     // A code's own deliverables line (v588) is shown to the client and named
     // in their signed record: a line of text, as the admin form keeps it.
     if (c.deliverables !== undefined && (typeof c.deliverables !== "string" || c.deliverables.length > 200)) fail(`${name}: deliverables must be a line of text of up to 200 characters`);
+    // Hours an invite code includes, where they differ from the test-shoot setting. A malformed one reads as "not set".
+    if (c.hours !== undefined && !(typeof c.hours === "number" && c.hours >= 4 && c.hours <= 12)) fail(`${name}: hours included must be a number from 4 to 12 (${JSON.stringify(c.hours)})`);
     // What an invite code can fix and what a code can give beyond a discount (Dec 2026). The session is one of the
     // booking page's three lengths; the free extras are ids from CALENDAR_SETTINGS.bookingOptions.addons. A malformed
     // one reads as "not set" in the app, which would quietly hand out the extras or the session the studio did not

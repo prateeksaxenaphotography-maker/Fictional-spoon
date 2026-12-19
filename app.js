@@ -492,6 +492,8 @@ window.getAdminInviteCodes = function() {
       const deliverables = typeof item === 'object' ? window.cleanDeliverables(item.deliverables) : "";
       // The session this invite fixes (full day, or one half) and the extra deliverables it gives free (Dec 2026).
       const session = typeof item === 'object' ? window.cleanInviteSession(item.session) : "";
+      // Hours this invite includes, where they differ from the test-shoot setting (Dec 2026).
+      const hours = typeof item === 'object' ? window.cleanTfpHours(item.hours) : 0;
       const freeExtras = typeof item === 'object' ? window.cleanFreeExtras(item.freeExtras) : [];
       if (codeStr && typeof codeStr === 'string' && !seen.has(codeStr.trim().toUpperCase())) {
         const cleanStr = codeStr.trim().toUpperCase();
@@ -507,6 +509,7 @@ window.getAdminInviteCodes = function() {
           ...(allowFullMonth ? { allowFullMonth: true } : {}),
           ...(deliverables ? { deliverables } : {}),
           ...(session ? { session } : {}),
+          ...(hours ? { hours } : {}),
           ...(freeExtras.length ? { freeExtras } : {})
         });
       }
@@ -1309,10 +1312,19 @@ window.getAdminPackages = getAdminPackages;
 // setting), but a name and a deliverables line the studio can edit in the
 // same panel as the paid tiers. Same resolution order as the tiers —
 // this device's draft, then what is published, then the default.
-const DEFAULT_TFP_PACKAGE = { name: "Test Shoot / TFP Collaboration", specs: "Full proof gallery + 8 retouched photos (RAW files not included)" };
+const DEFAULT_TFP_PACKAGE = { name: "Test Shoot / TFP Collaboration", specs: "Full proof gallery + 8 retouched photos (RAW files not included)", hours: 4, extraHourRate: 1000 };
+/* How long a test shoot runs (Dec 2026, the owner: "max 4hrs, for extra hours extra studio cost"): the hours included,
+   and what each extra hour at the studio costs. Never under 4 (the half day the booking page offers), in half hours.
+   A value that is neither comes back as 0 (hours) or null (rate), and the caller uses the default. */
+window.cleanTfpHours = (v) => { const n = Number(v); return Number.isFinite(n) && n >= 4 && n <= 12 ? Math.round(n * 2) / 2 : 0; };
+window.cleanExtraHourRate = (v) => {
+  if (v === "" || v === null || v === undefined) return null;
+  const n = Number(v);
+  return Number.isFinite(n) && n >= 0 && n <= 100000 ? Math.round(n) : null;
+};
 function getAdminTfpPackage() {
   // Delivery time too: the panel saves it, and this dropped it, so it never reached the quote (Oct 2026).
-  const clean = (o) => (o && typeof o === "object") ? { name: String(o.name || "").trim() || DEFAULT_TFP_PACKAGE.name, specs: String(o.specs || "").trim() || DEFAULT_TFP_PACKAGE.specs, ...(String(o.delivery || "").trim() ? { delivery: String(o.delivery).trim().slice(0, 60) } : {}) } : null;
+  const clean = (o) => (o && typeof o === "object") ? { name: String(o.name || "").trim() || DEFAULT_TFP_PACKAGE.name, specs: String(o.specs || "").trim() || DEFAULT_TFP_PACKAGE.specs, ...(String(o.delivery || "").trim() ? { delivery: String(o.delivery).trim().slice(0, 60) } : {}), hours: window.cleanTfpHours(o.hours) || DEFAULT_TFP_PACKAGE.hours, extraHourRate: window.cleanExtraHourRate(o.extraHourRate) ?? DEFAULT_TFP_PACKAGE.extraHourRate } : null;
   try { const saved = studioLocal("wps_tfp_package"); if (saved) { const c = clean(JSON.parse(saved)); if (c) return c; } } catch(e) {}
   try { const c = clean(window.WPS_DATA && window.WPS_DATA.TFP_PACKAGE); if (c) return c; } catch(e) {}
   return { ...DEFAULT_TFP_PACKAGE };
@@ -1373,7 +1385,7 @@ window.bookingDeliverables = function ({ tfp = false, invite = null, promo = nul
    opening the Calendar view. Defined inside a view function, the archive
    simply did not exist on those paths.
    ============================================================ */
-window.ACTIVE_CONTRACTS = { commercial: "V4.3-COMMERCIAL", tfp: "V4.3-TFP" };
+window.ACTIVE_CONTRACTS = { commercial: "V4.3-COMMERCIAL", tfp: "V4.4-TFP" };
 
 /* ============================================================
    § CALL TIME, GRACE PERIOD & NO-SHOW
@@ -5558,6 +5570,15 @@ window.resolveContractArchive = function(version) {
     // parts existed) the morning, which is what a test shoot holds.
     if (!dur) return b.part === "am" || b.part === "pm" || b.part === "full" ? b.part : "am";
     if (/^full\s*day/i.test(dur)) return "full";
+    // A test shoot longer than a half day (extra hours, Dec 2026) holds the whole date.
+    if (/custom/i.test(dur)) {
+      const clock = (h, m, ap) => (Number(h) % 12 + (/pm/i.test(ap) ? 12 : 0)) * 60 + Number(m);
+      const said = dur.match(/(\d{1,2}):(\d{2})\s*(AM|PM)\s*(?:to|–|-)\s*(\d{1,2}):(\d{2})\s*(AM|PM)/i);
+      const t24 = (v) => { const m = typeof v === "string" && v.match(/^(\d{1,2}):(\d{2})$/); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+      const from = said ? clock(said[1], said[2], said[3]) : t24(b.startTime);
+      const to = said ? clock(said[4], said[5], said[6]) : t24(b.endTime);
+      if (from !== null && to !== null && (to - from + 1440) % 1440 > 240) return "full";
+    }
     let startMin = null;
     if (/custom/i.test(dur)) {
       const t = typeof b.startTime === "string" ? b.startTime.match(/^(\d{1,2}):(\d{2})$/) : null;
@@ -7984,7 +8005,7 @@ window.resolveContractArchive = function(version) {
                       <option value="Custom Timings">Custom Timings (Pick Call &amp; Wrap Time)</option>
                     </select>
                     <div id="b_duration_note" style="font-size: var(--font-xs); color: #059669; margin-top: 6px; font-family: var(--mono-font); background: rgba(5,150,105,0.08); border: 1px solid rgba(5,150,105,0.25); border-radius: 6px; padding: 8px 12px; display: none;">
-                      <strong>Test shoots run to a half day (4 hours).</strong> A custom call &amp; wrap window can stretch to 5 hours at most.
+                      <strong>Test shoots run up to 4 hours.</strong>
                     </div>
                   </label>
                   <label class="field"><span>Shoot Location / Venue Address *</span><input id="b_location" type="text" required placeholder="" /></label>
@@ -8075,6 +8096,11 @@ window.resolveContractArchive = function(version) {
                     <div id="summaryHomeStudioWrap" style="display: none; justify-content: space-between; align-items: baseline; gap: 12px; padding: 5px 0;">
                       <span style="color: var(--ink-soft);"><span id="summaryHomeStudioLabel">${esc(studioText("Home Studio Rental (Sector 46, Noida)"))}</span></span>
                       <span id="summaryHomeStudioAmount" style="font-weight: 700; color: var(--ink); white-space: nowrap;">+₹0</span>
+                    </div>
+                    <!-- A test shoot longer than the hours included (studio only). -->
+                    <div id="summaryExtraHoursWrap" style="display: none; justify-content: space-between; align-items: baseline; gap: 12px; padding: 5px 0;">
+                      <span id="summaryExtraHoursLabel" style="color: var(--ink-soft);">Extra hours</span>
+                      <span id="summaryExtraHoursAmount" style="font-weight: 700; color: var(--ink); white-space: nowrap;">+₹0</span>
                     </div>
                     <div id="summaryDiscountWrap" style="display: none; justify-content: space-between; align-items: baseline; gap: 12px; padding: 5px 0;">
                       <span id="summaryDiscountLabel" style="color: #059669; font-weight: 700;">Promo Savings:</span>
@@ -8290,6 +8316,7 @@ window.resolveContractArchive = function(version) {
                      <div><strong>Agreement:</strong> by the tick-box below, recorded in your confirmation email</div>
                      <div><strong>Production Status:</strong> <span id="termsProductionStatus">Test shoot (collaboration)</span></div>
                      <div><strong>Location:</strong> <span id="termsLocation">Studio Production Space</span></div>
+                     <div id="termsHoursWrap" style="grid-column: 1 / -1;" hidden><strong>Session length:</strong> <span id="termsHours"></span></div>
                    </div>
  
                    <!-- The clauses. Filled by openTermsModal from the contract

@@ -377,7 +377,7 @@
       // The half of the day the client asked for: "am" or "pm" only when they picked that half day by name. "Flexible",
       // custom hours, a full day and a form left alone all hold the whole date, except on a test shoot,
       // which is always a half day (the morning unless the afternoon or a late call time is picked).
-      const requestedDayPart = () => window.bookingDayPart({ duration: $("#b_duration")?.value || "", type: $("#b_type")?.value || "", startTime: $("#b_time_start")?.value || "" });
+      const requestedDayPart = () => window.bookingDayPart({ duration: $("#b_duration")?.value || "", type: $("#b_type")?.value || "", startTime: $("#b_time_start")?.value || "", endTime: $("#b_time_end")?.value || "" });
 
       function checkAvailabilityBadge() {
         const badge = $("#b_date_availability_badge");
@@ -491,7 +491,8 @@
       });
 
       // The badge speaks about the half of the day asked for, so it follows the session.
-      $("#b_duration")?.addEventListener("change", checkAvailabilityBadge);
+      // After the form has settled the call and wrap times, which also decide it.
+      ["#b_duration", "#b_time_start", "#b_time_end"].forEach((sel) => $(sel)?.addEventListener("change", () => setTimeout(checkAvailabilityBadge, 0)));
 
       let adminManageMode = false;
 
@@ -1537,6 +1538,7 @@
           <dl class="policy-lines">
             <div><dt>Status</dt><dd>A request is not a confirmed session or a commitment to shoot. Every enquiry is subject to schedule availability, creative fit and final studio review.</dd></div>
             <div><dt>Studio</dt><dd>${studioLine}</dd></div>
+            <div><dt>Hours</dt><dd id="bookHoursPolicy"></dd></div>
             <div><dt>Deliverables</dt><dd>${esc(tfpSpecs)}. RAW files aren't included — they can be bought separately.</dd></div>
             <div><dt>Travel</dt><dd>Beyond 10 km from Noida, travel is at actuals.</dd></div>
             <div><dt>Call time &amp; no-show</dt><dd>${(t => t.charAt(0).toUpperCase() + t.slice(1))(window.buildLateArrivalSummary(true))}</dd></div>
@@ -1669,6 +1671,17 @@
       // them any earlier would apply this pass's limits to last pass's status.
       syncDurationLimits(isCollabBooking, isValidInvite && matchedInvite && typeof matchedInvite === "object" ? (matchedInvite.session || "") : "");
 
+      // Extra hours on a test shoot at the studio: read once the limits above have settled the session. Added after
+      // every discount, so no code takes anything off them.
+      const extra = extraHoursNow(), extraHoursFee = extra.fee, hoursRule = currentHoursRule();
+      finalPayable += extraHoursFee;
+      Object.assign(bookingCalc, { extraHours: extra.hours, extraHoursFee, extraHourRate: hoursRule.rate, includedHours: hoursRule.hours, finalPayable });
+      const hoursPolicy = $("#bookHoursPolicy");
+      if (hoursPolicy) {
+        hoursPolicy.textContent = studioText(`${hoursWords(hoursRule.hours)} from the call time. Extra hours only at the home studio, ${hoursRule.rate ? `${rupees(hoursRule.rate)} each (a part hour counts as a full one), paid before shoot day` : "at no charge"}.`)
+          + (extra.hours ? ` Yours: ${extraWords(extra.hours)}, ${rupees(extraHoursFee)}.` : "");
+      }
+
       // The lines for a different session length and each extra deliverable, between the package rate and the rental.
       // Painted whatever the booking is, so a line cannot outlive the booking turning into a test shoot.
       const summaryExtras = $("#summaryExtras");
@@ -1711,14 +1724,15 @@
           || $("#b_studio_space")?.value === "Home Studio - Noida (Provided by Studio)";
         const venueAddressShown = ($("#b_location")?.value || "").trim();
         const rentalFee = (bookingCalc && bookingCalc.homeStudioFee) || 0;
+        const extraSaid = bookingCalc.extraHoursFee > 0 ? ` ${extraWords(bookingCalc.extraHours)} (${rupees(bookingCalc.extraHoursFee)}) ${bookingCalc.extraHours === 1 ? "is" : "are"} charged on top, for the longer session.` : "";
         const atHome = bookingAtHomeStudio();
         const policyRental = $("#policyStudioRental");
         const policyTravel = $("#policyTravel");
         if (policyRental) {
           policyRental.innerHTML = studioText(rentalFee > 0
-            ? `<strong style="color: var(--ink);">Studio Rental:</strong> This session takes place at ${atHome ? `the studio's home studio in ${esc(HOME_STUDIO_AREA)}` : `<strong style="color: var(--ink);">${esc(venueAddressShown || "the venue above")}</strong>`}. A fixed ${atHome ? "home studio " : ""}rental of <strong style="color: var(--ink);">₹${rentalFee.toLocaleString("en-IN")}</strong> applies and is itemised in your quote — nothing further is charged for the venue.`
+            ? `<strong style="color: var(--ink);">Studio Rental:</strong> This session takes place at ${atHome ? `the studio's home studio in ${esc(HOME_STUDIO_AREA)}` : `<strong style="color: var(--ink);">${esc(venueAddressShown || "the venue above")}</strong>`}. A fixed ${atHome ? "home studio " : ""}rental of <strong style="color: var(--ink);">₹${rentalFee.toLocaleString("en-IN")}</strong> applies and is itemised in your quote — nothing further is charged for the venue.${extraSaid}`
             : venueSuppliedByStudio
-            ? `<strong style="color: var(--ink);">Studio Rental:</strong> The venue for this session${venueAddressShown ? ` (<strong style="color: var(--ink);">${esc(venueAddressShown)}</strong>)` : ""} is arranged and paid for by the studio. <strong style="color: var(--ink);">No studio rental or venue fee is billed to you.</strong> If you later ask to shoot somewhere else, standard venue terms apply again.`
+            ? `<strong style="color: var(--ink);">Studio Rental:</strong> The venue for this session${venueAddressShown ? ` (<strong style="color: var(--ink);">${esc(venueAddressShown)}</strong>)` : ""} is arranged and paid for by the studio. <strong style="color: var(--ink);">No studio rental or venue fee is billed to you.</strong> If you later ask to shoot somewhere else, standard venue terms apply again.${extraSaid}`
             : `<strong style="color: var(--ink);">Studio Rental:</strong> Package rates cover photography creation, light design &amp; master retouched deliverables. If a dedicated indoor studio venue/space is required, applicable studio rental fees are <strong style="color: var(--ink);">quoted separately in advance</strong>, or the client may directly book their preferred studio space for the production.`);
         }
         if (policyTravel) {
@@ -1787,7 +1801,7 @@
       // A collaboration owes nothing unless it is using the home studio without
       // a waiver. When it does, the quote has to appear — charging a rental the
       // client was never shown is exactly the failure this box exists to stop.
-      const collabOwesRental = isCollabBooking && homeStudioFee > 0;
+      const collabOwesRental = isCollabBooking && homeStudioFee + extraHoursFee > 0;
       // A collaboration also gets a quote when the venue is complimentary:
       // nothing is payable, but there IS something worth telling them.
       const collabShowsQuote = isCollabBooking && (collabOwesRental || venueComplimentary);
@@ -1795,7 +1809,7 @@
       // `wps-no-pricing` hides the quote with !important, which is right for a
       // free collaboration and wrong the moment one owes a rental. This is the
       // switch that lets the itemised quote back through.
-      document.body.classList.toggle("wps-rental-quote", homeStudioFee > 0 || collabShowsQuote);
+      document.body.classList.toggle("wps-rental-quote", homeStudioFee + extraHoursFee > 0 || collabShowsQuote);
 
       // No published prices in hand (data.js did not load) means no figure on
       // this page is known to be the studio's, so none is shown: the client
@@ -1893,6 +1907,14 @@
                 ? `${esc(venueName)} <span style="color:#059669;font-weight:700;">— ${esc(inviteHomeStudioResult.label)}${venueDiscountWithCode ? ` with ${esc(venueDiscountWithCode)}` : ""}</span>`
                 : esc(venueName);
         }
+
+        const extraHoursWrap = $("#summaryExtraHoursWrap");
+        if (extraHoursWrap) {
+          extraHoursWrap.style.display = extra.hours ? "flex" : "none";
+          $("#summaryExtraHoursLabel").textContent = `Extra hours (${extra.hours} × ${rupees(hoursRule.rate)})`;
+          $("#summaryExtraHoursAmount").textContent = `+${rupees(extraHoursFee)}`;
+        }
+        paintReservationWords();
 
         if (savings > 0) {
           if (summaryDiscountWrap) summaryDiscountWrap.style.display = "flex";
@@ -1994,12 +2016,20 @@
       }
     };
 
-    // A collaboration brings no shoot fee with it, so it does not take a whole
-    // production day the way a paid booking can: the full-day preset is
-    // withdrawn, leaving the two 4-hour half days, and a custom call/wrap
-    // window is allowed a single hour of headroom over that. Paid shoots keep
-    // the full range — none of this applies to them.
-    const TFP_MAX_SESSION_MINS = 5 * 60;
+    /* A test shoot runs the hours included (Calendar → Prices & codes, or its invite code's own; a code that fixes the
+       full day includes the day). At the studio it may be booked longer, each extra hour or part of one at the studio's
+       rate, paid with the booking; anywhere else it ends at the hours included. Paid shoots keep the full range. */
+    const FULL_DAY_MINS = 7 * 60;
+    const tfpHoursRule = (invite) => {
+      const p = getAdminTfpPackage(), own = invite && typeof invite === "object" ? invite : {};
+      let hours = window.cleanTfpHours(own.hours) || p.hours;
+      if (own.session === "full") hours = Math.max(hours, FULL_DAY_MINS / 60);
+      return { hours, rate: p.extraHourRate };
+    };
+    const currentHoursRule = () => tfpHoursRule(bookingCalc && bookingCalc.isValidInvite ? bookingCalc.matchedInvite : null);
+    const hoursWords = (n) => `${n} ${n === 1 ? "hour" : "hours"}`;
+    const extraWords = (n) => `${n} extra ${n === 1 ? "hour" : "hours"}`;
+    const rupees = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
     const DEFAULT_DURATION = "Flexible / Photographer Choice";
     // The window a booking runs in when the client picks nothing. "Flexible /
     // Photographer Choice" is the form's default, and sending it verbatim
@@ -2043,8 +2073,10 @@
        space opens or end after it closes. Read from the session picked (its own hours, or the custom call and wrap
        times) and said in the studio's words. A session an invite code has fixed is left as the code made it, and so is
        anything that is not at a studio space. */
-    const atStudioSpace = () => $("#b_studio_space")?.value === "Home Studio - Noida (Provided by Studio)"
-      || ($("#b_location")?.dataset.inviteLocked === "1" && isStudioVenue($("#b_location")?.value));
+    // A venue an invite locks outranks the (hidden) venue choice, as it does for the rental.
+    const atStudioSpace = () => ($("#b_location")?.dataset.inviteLocked === "1"
+      ? isStudioVenue($("#b_location")?.value)
+      : $("#b_studio_space")?.value === "Home Studio - Noida (Provided by Studio)");
     const sessionRangeNow = () => {
       const durSel = $("#b_duration"), v = durSel?.value || "";
       if (v === "Custom Timings") {
@@ -2070,6 +2102,35 @@
       return "";
     };
 
+    // Minutes in the session picked; 0 for "Flexible", which is the half day.
+    const sessionMinutesNow = () => {
+      const r = sessionRangeNow();
+      return r && r[0] !== null && r[1] !== null ? r[1] - r[0] : 0;
+    };
+    const tooLongAway = () => isCollabSession() && !atStudioSpace() && sessionMinutesNow() > currentHoursRule().hours * 60;
+    const tooLongMessage = () => studioText(`A test shoot runs to ${hoursWords(currentHoursRule().hours)}; a longer session is possible at the home studio only. Please shorten the time.`);
+    const extraHoursNow = () => {
+      if (!isCollabSession() || !atStudioSpace() || studioHoursProblem()) return { hours: 0, fee: 0 };
+      const rule = currentHoursRule();
+      const n = Math.max(0, Math.ceil((sessionMinutesNow() - rule.hours * 60) / 60));
+      return { hours: n, fee: n * rule.rate };
+    };
+    // The prepaid card under the quote, naming what is in it.
+    const paintReservationWords = () => {
+      const card = $("#summaryReservationCard");
+      if (!card) return;
+      const parts = card.querySelectorAll(":scope > span");
+      const rental = (bookingCalc && bookingCalc.homeStudioFee) || 0, extra = (bookingCalc && bookingCalc.extraHoursFee) || 0;
+      if (parts[0]) {
+        const t = studioText(`${extra ? (rental ? "Home studio rental + extra hours" : "Extra hours") : "Home studio rental"} · paid in full up front`);
+        if (parts[0].textContent !== t) parts[0].textContent = t;
+      }
+      if (parts[1]) {
+        const html = studioText(`Payable <strong style="color: var(--ink);">in full</strong> before the shoot day to reserve the home studio. Moves to a new date if you reschedule at least 24 hours ahead; otherwise it is kept.`);
+        if (parts[1].dataset.html !== html) { parts[1].innerHTML = html; parts[1].dataset.html = html; }
+      }
+    };
+
     const formatHours = (mins) => (mins / 60).toFixed(1).replace(".0", "");
 
     const updateCustomTimeBadge = () => {
@@ -2077,14 +2138,15 @@
       const endVal = $("#b_time_end")?.value || "17:30";
       const diffMins = customSessionMinutes();
       const hrs = formatHours(diffMins);
-      const overCap = isCollabSession() && diffMins > TFP_MAX_SESSION_MINS;
+      const overCap = tooLongAway();
       const hoursProblem = overCap ? "" : studioHoursProblem();
+      const extra = overCap || hoursProblem ? { hours: 0, fee: 0 } : extraHoursNow();
       const badge = $("#b_custom_time_badge");
       if (badge) {
         badge.innerHTML = overCap
-          ? `⚠️ ${hrs} Hours — a test shoot runs to 5 hours at most. Please shorten the window before submitting.`
+          ? `⚠️ ${hrs} Hours — ${esc(tooLongMessage())}`
           : hoursProblem ? `⚠️ ${esc(hoursProblem)}`
-          : `⏱️ ${hrs} Hours Session (${format12(startVal)} – ${format12(endVal)})`;
+          : `⏱️ ${hrs} Hours Session (${format12(startVal)} – ${format12(endVal)})${extra.hours ? ` · ${extraWords(extra.hours)}${extra.fee ? `, +${rupees(extra.fee)}` : ""}` : ""}`;
         badge.style.color = overCap || hoursProblem ? "#dc2626" : "var(--accent)";
       }
     };
@@ -2138,21 +2200,33 @@
       const preset = lockKey ? (window.BKOPT_SESSIONS || []).find((s) => s.key === lockKey) || null : null;
       lockSessionTo(durSel, preset);
       const fullDayOpt = preset ? null : Array.from(durSel.options).find(isFullDayOption);
+      const rule = currentHoursRule();
       if (fullDayOpt) {
-        fullDayOpt.hidden = isCollab;
-        fullDayOpt.disabled = isCollab;
-        // Someone who picked the full day before entering an invite code is
-        // left holding a selection that is no longer on offer. Fall back to the
-        // recommended default rather than quietly picking a half day for them:
-        // the photographer sets the hours on a collaboration anyway.
-        if (isCollab && isFullDayOption(durSel)) durSel.value = DEFAULT_DURATION;
+        // A test shoot may take the full day at the studio, paying for the hours over, or where its code includes it.
+        const over = Math.max(0, Math.ceil((FULL_DAY_MINS - rule.hours * 60) / 60));
+        const offered = !isCollab || !over || atStudioSpace();
+        fullDayOpt.hidden = !offered;
+        fullDayOpt.disabled = !offered;
+        if (!fullDayOpt.dataset.text) fullDayOpt.dataset.text = fullDayOpt.textContent;
+        const text = isCollab && over ? `${fullDayOpt.value} · ${extraWords(over)}${rule.rate ? `, +${rupees(over * rule.rate)}` : ""}` : fullDayOpt.dataset.text;
+        if (fullDayOpt.textContent !== text) fullDayOpt.textContent = text;
+        // Someone left holding a full day that is no longer on offer falls back
+        // to the recommended default rather than a half day picked for them.
+        if (!offered && isFullDayOption(durSel)) durSel.value = DEFAULT_DURATION;
       }
       // Say on the form what "flexible" will be recorded as, so the client is
       // not surprised by a call time they never saw.
       const flexOpt = Array.from(durSel.options).find((o) => o.value === DEFAULT_DURATION);
       if (flexOpt) flexOpt.textContent = `Flexible / Photographer Choice (Recommended · defaults to ${hoursOf(isCollab ? DEFAULT_SESSION_COLLAB : DEFAULT_SESSION_PAID)})`;
       const note = $("#b_duration_note");
-      if (note) note.style.display = isCollab && !preset ? "block" : "none";
+      if (note) {
+        note.style.display = isCollab && !preset ? "block" : "none";
+        const price = rule.rate ? `${rupees(rule.rate)} for each extra hour or part of one, paid with the booking` : "with no extra charge";
+        const html = `<strong>Test shoots run up to ${hoursWords(rule.hours)}.</strong> ${esc(studioText(atStudioSpace()
+          ? `At the home studio you can book longer: ${price}.`
+          : `A longer session is possible at the home studio only: ${price}.`))}`;
+        if (note.innerHTML !== html) note.innerHTML = html;
+      }
       updateCustomTimeBadge();
     };
 
@@ -2182,7 +2256,7 @@
         // on the half day instead, leaving the hour of headroom to stretch into.
         // Only an over-cap window is moved; a legal one the visitor set is left
         // exactly as they left it.
-        if (isCollabSession() && customSessionMinutes() > TFP_MAX_SESSION_MINS) {
+        if (isCollabSession() && customSessionMinutes() > currentHoursRule().hours * 60) {
           const startEl = $("#b_time_start"), endEl = $("#b_time_end");
           if (startEl && endEl) { startEl.value = "10:30"; endEl.value = "14:30"; }
         }
@@ -2206,8 +2280,9 @@
     // A tick the person has touched is theirs, not the form's.
     $("#b_onbehalf")?.addEventListener("click", (e) => { delete e.currentTarget.dataset.auto; });
     $("#b_age")?.addEventListener("change", () => { if (window.isProductionBrief && window.isProductionBrief() && talentUnder18()) onRoleChosen(); });
-    $("#b_time_start")?.addEventListener("input", () => updateCustomTimeBadge());
-    $("#b_time_end")?.addEventListener("input", () => updateCustomTimeBadge());
+    // Call and wrap times move the quote on a test shoot (extra hours).
+    $("#b_time_start")?.addEventListener("input", () => updateFields());
+    $("#b_time_end")?.addEventListener("input", () => updateFields());
 
     ["change", "input", "blur", "click"].forEach(evtName => {
       $("#b_type")?.addEventListener(evtName, updateFields);
@@ -2279,19 +2354,8 @@
       /* The hours the picked space keeps, and the problem with the session if it breaks them, under the session length. */
       const durSel = $("#b_duration");
       let hoursNote = null;
-      // The prepaid note in the quote says the studio's name, whichever space is picked.
-      const resCard = $("#summaryReservationCard");
-      const syncReservationWords = () => {
-        if (!resCard) return;
-        const parts = resCard.querySelectorAll(":scope > span");
-        if (parts[0]) { const t = studioText("Home studio rental · paid in full up front"); if (parts[0].textContent !== t) parts[0].textContent = t; }
-        if (parts[1]) {
-          const html = studioText(`Payable <strong style="color: var(--ink);">in full</strong> before the shoot day to reserve the home studio. Moves to a new date if you reschedule at least 24 hours ahead; otherwise it is kept.`);
-          if (parts[1].dataset.html !== html) { parts[1].innerHTML = html; parts[1].dataset.html = html; }
-        }
-      };
       const syncHoursNote = () => {
-        syncReservationWords();
+        paintReservationWords(); // the prepaid note says the picked space's name
         if (!durSel) return;
         if (!hoursNote) {
           hoursNote = document.createElement("div");
@@ -2535,7 +2599,7 @@
         const nothing = $("#summaryNothingToPay"), reserve = $("#summaryReservationCard"), steps = $("#summaryMilestoneBreakdown");
         const visible = (el) => !!el && el.offsetParent !== null;
         if (visible(nothing)) bits.push("nothing to pay");
-        else if (visible(reserve)) bits.push("studio rental paid in full up front");
+        else if (visible(reserve)) bits.push(bookingCalc && bookingCalc.extraHoursFee > 0 ? "paid in full up front" : "studio rental paid in full up front");
         else if (visible(steps)) {
           bits.push(PACKAGE_SCHEDULES[getPackageScheduleKey()].short);
         }
@@ -2848,9 +2912,8 @@
       // because that is the choice being rejected — the time inputs sit outside
       // a .field wrapper and cannot carry an inline error.
       const studioHoursMsg = studioHoursProblem();
-      if (isCollabSession() && $("#b_duration")?.value === "Custom Timings"
-          && customSessionMinutes() > TFP_MAX_SESSION_MINS) {
-        setError("b_duration", `Test shoots run to a maximum of ${TFP_MAX_SESSION_MINS / 60} hours. Please shorten the call and wrap window.`);
+      if (tooLongAway()) {
+        setError("b_duration", tooLongMessage());
         firstBad = firstBad || "b_duration";
       } else if (studioHoursMsg) {
         setError("b_duration", studioHoursMsg);
@@ -3111,7 +3174,7 @@
       /* "Already booked" means the part of the day asked for is taken. A half day asked for in the free half of a day that
          has a half-day booking is not a clash, and is said so (dateHalfNote) rather than flagged as one. */
       const dateStatusNow = dateStatusTarget ? getCalDateStatus(dateStatusTarget) : null;
-      const askedPart = window.bookingDayPart({ duration: $("#b_duration")?.value || "", type: $("#b_type")?.value || "", startTime: $("#b_time_start")?.value || "" });
+      const askedPart = window.bookingDayPart({ duration: $("#b_duration")?.value || "", type: $("#b_type")?.value || "", startTime: $("#b_time_start")?.value || "", endTime: $("#b_time_end")?.value || "" });
       const dateAlreadyBooked = !!dateStatusNow && dateStatusNow.isBooked && !(dateStatusNow.isHalfBooked && askedPart === dateStatusNow.freePart);
       const dateClashText = dateStatusNow && dateStatusNow.isHalfBooked
         ? `The ${window.dayPartWord(dateStatusNow.takenAm ? "am" : "pm")} of this date is already booked and this request overlaps it`
@@ -3218,6 +3281,12 @@
         // details further down: the clauses below quote this number, and a
         // const read before its declaration is a crash, not a zero.
         const homeStudioRentalFee = (bookingCalc && bookingCalc.homeStudioFee) || 0;
+        // A test shoot's extra hours, and what it pays in all (rental plus those hours).
+        const extraHours = (bookingCalc && bookingCalc.extraHours) || 0;
+        const extraHoursFee = (bookingCalc && bookingCalc.extraHoursFee) || 0;
+        const upfrontFee = homeStudioRentalFee + extraHoursFee;
+        const extraHoursSaid = extraHoursFee > 0 ? `${extraWords(extraHours)} (${rupees(extraHoursFee)})` : "";
+        const extraHoursBe = extraHours === 1 ? "is" : "are";
         /* What the client added to the package: a different length of session, the extra deliverables they ticked and
            anything else they asked for. Read off the pricing snapshot, like the rental above, and empty on a test shoot
            or a brief. The signed record names them with the package, so the contract and the quote say the same. */
@@ -3278,12 +3347,19 @@
           `Project type: ${typeLine}\n` +
           `Shoot date: ${date || "To be agreed"}\n` +
           `Session: ${sessionDuration || "To be agreed"}\n` +
-          `Location: ${locationVal || "To be agreed"}\n`;
+          `Location: ${locationVal || "To be agreed"}\n` +
+          ((isTfpCat || (bookingCalc && bookingCalc.isCollabBooking))
+            ? `Hours included: ${bookingCalc.includedHours}; extra hours only at the Studio's own space, ${rupees(bookingCalc.extraHourRate)} each, a part hour counting as a full one\n` +
+              (extraHours ? `Extra hours booked: ${extraHours} — ${rupees(extraHoursFee)}\n` : "")
+            : "");
         const recordCostLines = (() => {
           const calc = bookingCalc || {};
           if (isTfpCat || calc.isCollabBooking) {
-            return homeStudioRentalFee > 0
-              ? `Total payable: ${contractRs(homeStudioRentalFee)} — home studio rental only, due in full before the shoot day; there is no shoot fee\n`
+            const what = extraHoursSaid
+              ? (homeStudioRentalFee > 0 ? `home studio rental ${contractRs(homeStudioRentalFee)} and ${extraHoursSaid}` : extraHoursSaid)
+              : "home studio rental only";
+            return upfrontFee > 0
+              ? `Total payable: ${contractRs(upfrontFee)} — ${what}, due in full before the shoot day; there is no shoot fee\n`
               : `Total payable: ₹0 — collaboration, nothing is payable to the Studio\n`;
           }
           const total = Number(calc.finalPayable) || 0;
@@ -3317,8 +3393,10 @@
         // studio rental — and the document the participant agrees to has to say
         // so, in the same terms the quote showed them.
         const engagementFeeClause = isTfpCat
-          ? (homeStudioRentalFee > 0
-              ? studioText(`\n\n7. HOME STUDIO RENTAL & PAYMENT\nThis collaboration carries no shoot fee. A fixed home studio rental of ₹${homeStudioRentalFee.toLocaleString('en-IN')} applies for use of the photographer's home studio in ${HOME_STUDIO_AREA}, and is payable IN FULL at least 48 hours before the shoot day to reserve the space. This rental is non-refundable once paid, including where the Participant cancels or reschedules. No other fee is payable to the Studio for this session.`)
+          ? (homeStudioRentalFee <= 0 && extraHoursSaid
+              ? `\n\n7. EXTRA HOURS & PAYMENT\nThis collaboration carries no shoot fee. ${extraHoursSaid} beyond the hours included ${extraHoursBe} booked, payable IN FULL at least 48 hours before the shoot day. No other fee is payable to the Studio for this session.`
+              : homeStudioRentalFee > 0
+              ? studioText(`\n\n7. HOME STUDIO RENTAL & PAYMENT\nThis collaboration carries no shoot fee. A fixed home studio rental of ₹${homeStudioRentalFee.toLocaleString('en-IN')} applies for use of the photographer's home studio in ${HOME_STUDIO_AREA}, and is payable IN FULL at least 48 hours before the shoot day to reserve the space. This rental is non-refundable once paid, including where the Participant cancels or reschedules. ${extraHoursSaid ? `${extraHoursSaid} beyond the hours included ${extraHoursBe} booked as well, paid at the same time.` : "No other fee is payable to the Studio for this session."}`)
               : "")
           : `\n\n7. ENGAGEMENT FEE, SELECTED PACKAGE & PAYMENT MILESTONES\nSelected package and contracted deliverables: ${paidPackageLine}.${paidExtrasText}\n${paymentTermsText.replace(/^Payment Terms: /, "Payment terms: ")}\nThe advance retainer moves to a new date if the shoot is rescheduled at least 24 hours before the call time (up to two moves); with less notice, or a no-show, it is kept. If the Studio cancels, the Client is offered a new date or a full refund. ${packageSchedule.release} Any work beyond the contracted package (additional retouched masters, extended usage, gallery buyout) is quoted and invoiced separately.`;
 
@@ -3418,10 +3496,10 @@
           // A paid home-studio booking is the one case where the studio does
           // charge for its own venue, so the stock "no fee is billed to you"
           // and "billed at actuals" lines would both misstate the quote.
-          ? studioText(`Studio Rental Policy: This session takes place at the studio's home studio in ${HOME_STUDIO_AREA}. A fixed home studio rental of ₹${homeStudioRentalFee.toLocaleString('en-IN')} applies and is itemised in your production quote — nothing further is charged for the venue.\n`) +
+          ? studioText(`Studio Rental Policy: This session takes place at the studio's home studio in ${HOME_STUDIO_AREA}. A fixed home studio rental of ₹${homeStudioRentalFee.toLocaleString('en-IN')} applies and is itemised in your production quote — nothing further is charged for the venue.${extraHoursSaid ? ` ${extraHoursSaid} ${extraHoursBe} charged on top, for the longer session.` : ""}\n`) +
             homeStudioHouseRules
           : venueByStudio
-            ? `Studio Rental Policy: The venue for this session is arranged and paid for by the studio. No venue rental or studio space fee is billed to you for this shoot.\n` +
+            ? `Studio Rental Policy: The venue for this session is arranged and paid for by the studio. No venue rental or studio space fee is billed to you for this shoot.${extraHoursSaid ? ` ${extraHoursSaid} ${extraHoursBe} charged, for the longer session.` : ""}\n` +
               (isHomeStudio ? homeStudioHouseRules : ``)
             : `Studio Rental Policy: Package rates cover photography, light design & retouched master deliverables. If a dedicated indoor studio space is required, venue rental fees are quoted separately in advance, or the client may book the studio directly.\n` +
               (studioArrangerSubmitClause ? `Studio Arranger:${studioArrangerSubmitClause}\n` : ``);
@@ -3492,9 +3570,10 @@
         })() : {
           basePrice: 0,
           homeStudioFee: homeStudioRentalFee,
+          ...(extraHours ? { extraHours, extraHoursFee } : {}),
           savings: 0,
-          finalPayable: homeStudioRentalFee,
-          advanceRetainer: homeStudioRentalFee,
+          finalPayable: upfrontFee,
+          advanceRetainer: upfrontFee,
           wrapBalance: 0
         };
 
@@ -3547,13 +3626,13 @@
         const totalPayableLine = isProduction
           ? "Quoted on the brief"
           : finalPayableNum > 0
-            ? studioText(`${inr(finalPayableNum)}${isCollabPricing ? " — home studio rental only, no shoot fee" : (totalSavings > 0 ? ` (after ${inr(totalSavings)} in discounts)` : "")}`)
+            ? studioText(`${inr(finalPayableNum)}${isCollabPricing ? (extraHoursFee > 0 ? ` — ${homeStudioRentalFee > 0 ? "home studio rental and extra hours" : "extra hours only"}, no shoot fee` : " — home studio rental only, no shoot fee") : (totalSavings > 0 ? ` (after ${inr(totalSavings)} in discounts)` : "")}`)
             : (isCollabPricing ? "₹0 — collaboration, nothing payable to the studio" : "—");
         const paymentScheduleLine = isProduction
           ? `${productionSchedule.text} — as shown on the brief form; figures confirmed in the proposal`
           : isCollabPricing
-            ? (homeStudioRentalFee > 0
-                ? `${inr(homeStudioRentalFee)} rental payable in full before the shoot day (moves with a reschedule made 24 hours ahead; otherwise kept)`
+            ? (upfrontFee > 0
+                ? `${inr(upfrontFee)} ${extraHoursFee > 0 ? "studio charges" : "rental"} payable in full before the shoot day (moves with a reschedule made 24 hours ahead; otherwise kept)`
                 : "Nothing payable")
             : (() => {
                 const legs = splitPackageMilestones(finalPayableNum - homeStudioRentalFee, homeStudioRentalFee, packageScheduleKey);
@@ -3580,6 +3659,7 @@
           extrasPricingLines +
           (packageDiscountLine ? `Package Discount: ${packageDiscountLine}\n` : "") +
           `Studio / Venue Charge: ${venueChargeLine}\n` +
+          (extraHoursFee > 0 ? `Extra Hours: ${extraHours} × ${inr(bookingCalc.extraHourRate)} = ${inr(extraHoursFee)} (beyond the ${hoursWords(bookingCalc.includedHours)} included)\n` : "") +
           (totalSavings > 0 ? `Total Savings: ${inr(totalSavings)}\n` : "") +
           `Total Payable: ${totalPayableLine}\n` +
           `Payment Schedule: ${paymentScheduleLine}\n`;
@@ -3589,6 +3669,7 @@
           (inviteLine ? `Invite Code: ${inviteLine}\n` : "") +
           (promoLine ? `Promo Code: ${promoLine}\n` : "") +
           extrasPricingLines +
+          (extraHoursFee > 0 ? `Extra Hours: ${extraHours} × ${inr(bookingCalc.extraHourRate)} = ${inr(extraHoursFee)} (beyond the ${hoursWords(bookingCalc.includedHours)} included)\n` : "") +
           `Total Payable: ${totalPayableLine}\n`;
 
         const compactBody =
@@ -3624,7 +3705,9 @@
           pricingLines +
           (type !== "Selective Collaboration (TFP)"
             ? `${paymentTermsText}\n`
-            : (homeStudioRentalFee > 0
+            : extraHoursFee > 0
+              ? `Payment Terms: No shoot fee applies to this collaboration. ${inr(upfrontFee)} for ${homeStudioRentalFee > 0 ? "the studio rental and " : ""}${extraWords(extraHours)} is payable IN FULL at least 48 hours before the shoot day (non-refundable once paid). Nothing else is payable to the studio.\n`
+              : (homeStudioRentalFee > 0
                 ? studioText(`Payment Terms: No shoot fee applies to this collaboration. The home studio rental of ₹${homeStudioRentalFee.toLocaleString('en-IN')} is payable IN FULL at least 48 hours before the shoot day to reserve the space (non-refundable once paid). Nothing else is payable to the studio.\n`)
                 : "")) +
           crewCostPolicyNote +
@@ -3740,6 +3823,7 @@
             addonsLine ? `Extra Deliverables: ${addonsLine}` : null,
             otherDeliverablesLine ? `Other Deliverables Requested: ${xOther}` : null,
             financialSummary.homeStudioFee > 0 ? studioText(`Home Studio Rental: ₹${financialSummary.homeStudioFee.toLocaleString('en-IN')}`) : null,
+            financialSummary.extraHoursFee > 0 ? `Extra Hours: ${financialSummary.extraHours} (₹${financialSummary.extraHoursFee.toLocaleString('en-IN')})` : null,
             financialSummary.finalPayable > 0 ? `Payable: ₹${financialSummary.finalPayable.toLocaleString('en-IN')} (Retainer: ₹${financialSummary.advanceRetainer.toLocaleString('en-IN')}, Balance: ₹${financialSummary.wrapBalance.toLocaleString('en-IN')})` : `Category: TFP / Collab ($0)`
           ].filter(Boolean).join(" | ");
 
@@ -3982,6 +4066,7 @@
           "Promo Code": promoLine || "—",
           "Package Discount": packageDiscountLine || "—",
           "Studio / Venue Charge": venueChargeLine,
+          ...(extraHoursFee > 0 ? { "Extra Hours": `${extraHours} × ${inr(bookingCalc.extraHourRate)} = ${inr(extraHoursFee)}` } : {}),
           "Total Savings": totalSavings > 0 ? inr(totalSavings) : "—",
           "Total Payable": pricesArePublished() ? totalPayableLine : "Not quoted — prices unavailable",
           "Payment Schedule": paymentScheduleLine,
@@ -4460,6 +4545,17 @@
       if (partnerNameEl) partnerNameEl.textContent = partnerName || "Valued Client";
       const termsLocationEl = $("#termsLocation");
       if (termsLocationEl) termsLocationEl.textContent = ($("#b_location")?.value || "").trim() || "As per the booking form";
+      // A test shoot's length, in the figures of this booking (the contract's clause points here). Not on a contract
+      // opened from an email link, whose booking is not this form.
+      const hoursCell = $("#termsHoursWrap");
+      if (hoursCell) {
+        hoursCell.hidden = !isTfp || !!pinnedVersion || !bookingCalc;
+        if (!hoursCell.hidden) {
+          const b = bookingCalc;
+          $("#termsHours").textContent = studioText(`${hoursWords(b.includedHours)} from the call time. Extra hours only at the home studio, ${b.extraHourRate ? `${rupees(b.extraHourRate)} each (a part hour counts as a full one)` : "at no charge"}.`)
+            + (b.extraHours ? ` Booked: ${extraWords(b.extraHours)} (${rupees(b.extraHoursFee)}), payable in full before the shoot day.` : "");
+        }
+      }
       
       // This is the screen the signature is actually captured on, so it is the
       // last place that can be left contradicting the form. On an invite that

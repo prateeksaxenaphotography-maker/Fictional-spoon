@@ -1014,6 +1014,8 @@ window.openInviteCodeModal = function(codeStr) {
   if (inviteDelivEl) inviteDelivEl.value = existing ? (existing.deliverables || "") : "";
   const inviteSessionEl = document.getElementById("newInviteSession");
   if (inviteSessionEl) inviteSessionEl.value = existing ? window.cleanInviteSession(existing.session) : "";
+  const inviteHoursEl = document.getElementById("newInviteHours");
+  if (inviteHoursEl) inviteHoursEl.value = (existing && window.cleanTfpHours(existing.hours)) || "";
   window.fillFreeExtrasBoxes("newInvite", existing);
   // Blank cost box means complimentary, which is what most invites are.
   const costEl = document.getElementById("newInviteVenueCost");
@@ -1104,7 +1106,9 @@ window.paintInviteFormSummary = function() {
   const dl = codeFormVal("newInviteDeliverables") || ((typeof window.getAdminTfpPackage === "function" && window.getAdminTfpPackage()) || {}).specs || "";
   const on = document.getElementById("newInviteActive")?.checked !== false;
   const sess = (window.BKOPT_SESSIONS || []).find((s) => s.key === codeFormVal("newInviteSession"));
-  const sessWords = sess ? ` The session is fixed as a ${sess.name.toLowerCase()}${sess.key === "full" ? "" : ", so only that half of the date is held"}.` : " It holds half a date.";
+  const own = window.cleanTfpHours(codeFormVal("newInviteHours"));
+  const sessWords = (sess ? ` The session is fixed as a ${sess.name.toLowerCase()}${sess.key === "full" ? "" : ", so only that half of the date is held"}.` : " It holds half a date unless booked longer.")
+    + (own ? ` It includes ${own} hours.` : "");
   const freeNames = window.freeExtrasBoxNames("newInvite");
   // Said the way the booking page words it: the line, then each free extra added, and the "no RAW files" note dropped.
   const getsLine = freeNames.length
@@ -1189,10 +1193,18 @@ window.saveInviteCodeFromForm = function() {
   // The session this invite fixes and the extras it gives free (Dec 2026). Each is written only when set.
   const session = window.cleanInviteSession(document.getElementById("newInviteSession")?.value);
   const freeExtras = window.readFreeExtrasBoxes("newInvite");
+  // Hours this invite includes, where they differ from the test-shoot setting. Blank follows the setting.
+  const hoursRaw = (document.getElementById("newInviteHours")?.value || "").trim();
+  const hours = window.cleanTfpHours(hoursRaw);
+  if (hoursRaw !== "" && !hours) {
+    alert("Hours included must be from 4 to 12 (or leave it blank to use your test-shoot setting).");
+    return;
+  }
   const entry = {
     code, desc, location, venueCost, homeStudioDiscount,
     ...(deliverables ? { deliverables } : {}),
     ...(session ? { session } : {}),
+    ...(hours ? { hours } : {}),
     ...(freeExtras.length ? { freeExtras } : {}),
     ...(isOn ? {} : { active: false }),
     ...(dates.startDate ? { startDate: dates.startDate } : {}),
@@ -3371,7 +3383,8 @@ window.WPS_DATA = ${JSON.stringify({ ACTIVITIES, TYPES, BRANDS, DEMO_SHOOTS: pub
             HOME_SLIDESHOW: { seconds: (typeof window.getHomeSlideSeconds === "function" ? window.getHomeSlideSeconds() : 5) },
             BOOK_PICTURES: (typeof window.getBookPictures === "function" ? window.getBookPictures() : null),
             // What and where the studio is (Oct 2026): the booking page and new contracts read it.
-            STUDIO: (typeof window.getStudio === "function" ? window.getStudio() : null),
+            // The whole studio with its spaces, never the one space the booking page happens to be showing.
+            STUDIO: (typeof window.getStudioRoot === "function" ? window.getStudioRoot() : null),
             MEASURE_UNITS: { display: (typeof window.getMeasureUnits === "function" ? window.getMeasureUnits() : "imperial") },
             HOME_STUDIO_RATE_TFP: (function() {
               try {
@@ -6164,7 +6177,12 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
                 <option value="">The talent chooses — a half day, the morning unless they pick the afternoon</option>
                 ${(window.BKOPT_SESSIONS || []).map((s) => `<option value="${esc(s.key)}">${esc(s.label)}</option>`).join("")}
               </select>
-              <p class="cx-hint">Fixes the session for talent who book with this code: they see it locked. The calendar holds only that part of the date, so a morning or afternoon leaves the other half open to clients. A test shoot holds half a date either way.</p>
+              <p class="cx-hint">Fixes the session for talent who book with this code: they see it locked. The calendar holds only that part of the date, so a morning or afternoon leaves the other half open to clients. A full day includes its hours.</p>
+            </div>
+            <div class="cx-section">
+              <h4><label for="newInviteHours">Hours included</label> <em>optional</em></h4>
+              <input type="number" id="newInviteHours" min="4" max="12" step="0.5" inputmode="decimal" placeholder="Blank = ${esc(String(getAdminTfpPackage().hours))}" />
+              <p class="cx-hint">Blank: your test-shoot setting (${esc(String(getAdminTfpPackage().hours))} hours). Longer than this is possible at your studio only, at ₹${getAdminTfpPackage().extraHourRate.toLocaleString("en-IN")} for each extra hour, even when this code makes the rental free.</p>
             </div>
             <div class="cx-section">
               <h4><label for="newInviteDeliverables">Deliverables</label> <em>optional</em></h4>
@@ -6199,7 +6217,7 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
                 <span class="cx-badges">${window.codeStatusBadgeHtml(o)}<span class="code-live-slot" data-kind="invite" data-fp="${fp}"></span></span>
               </div>
               ${codeLine(codeStr, "invite code", codeStr === activeInviteCode ? `<span class="cx-tag" title="The code the studio's share links carry">Share-link code</span>` : "")}
-              ${facts([["Venue", o.location || "The talent chooses"], ["Venue cost", venueCost], ["Rental", rentalWords(window.getPromoHomeStudioDiscount(o))], ["Dates", window.codeDatesLine(o)], ["Shoot dates", window.codeShootLine(o).replace(/^Shoots /, "")], ["If the month is full", o.allowFullMonth === true ? "Can still book it: agreed by email" : ""], ["Session", sessionWords(o)], ["Deliverables", o.deliverables || ""], ["Free extras", freeExtrasWords(o)]])}
+              ${facts([["Venue", o.location || "The talent chooses"], ["Venue cost", venueCost], ["Rental", rentalWords(window.getPromoHomeStudioDiscount(o))], ["Dates", window.codeDatesLine(o)], ["Shoot dates", window.codeShootLine(o).replace(/^Shoots /, "")], ["If the month is full", o.allowFullMonth === true ? "Can still book it: agreed by email" : ""], ["Session", sessionWords(o)], ["Hours included", o.hours ? String(o.hours) : ""], ["Deliverables", o.deliverables || ""], ["Free extras", freeExtrasWords(o)]])}
               <div class="code-live-note cx-live-note" data-kind="invite" data-fp="${fp}" hidden></div>
               ${cardFoot(isOn, "Invite", codeStr)}
             </article>`;
@@ -6306,6 +6324,11 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
             ${studioCell(tfpFee.mode, tfpFee.mode === "default" ? std : tfpFee.fee, "test shoots", "", "homeStudioRateTfpInput")}
             ${cell("pk-delivery", "Delivery", `<input type="text" id="tfpPkgDelivery" value="${esc(tfp.delivery || "")}" placeholder="—" title="Optional, shown on the quote · e.g. 14 working days" />`)}
             ${menu("test shoots", `<button type="button" data-pk="tfp-link">Copy share link</button>`)}
+            <div class="pk-hours">
+              <label>Hours included<span class="pk-money"><input type="number" id="tfpPkgHours" min="4" max="12" step="0.5" inputmode="decimal" value="${esc(String(tfp.hours))}" /></span></label>
+              <label>Extra hour<span class="pk-money"><span>₹</span><input type="number" id="tfpPkgExtraRate" min="0" step="100" inputmode="numeric" value="${esc(String(tfp.extraHourRate))}" /></span></label>
+              <small>Longer shoots can be booked at your studio only. Each extra hour, or part of one, is paid up front.</small>
+            </div>
           </div>`;
     }
     // Keeps what was typed or picked in the table. A box left empty or unreadable goes back to what it was.
@@ -6351,8 +6374,17 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
       const tfpName = line($("#tfpPkgName")) || cur.name, tfpSpecs = line($("#tfpPkgSpecs")) || cur.specs, tfpDelivery = line($("#tfpPkgDelivery"));
       $("#tfpPkgName").value = tfpName;
       $("#tfpPkgSpecs").value = tfpSpecs;
-      if (tfpName !== cur.name || tfpSpecs !== cur.specs || tfpDelivery !== (cur.delivery || "")) {
-        if (keep("wps_tfp_package", JSON.stringify({ ...cur, name: tfpName, specs: tfpSpecs, delivery: tfpDelivery }))) changed = true;
+      // Hours included and the extra-hour price; a box left empty or out of range goes back to what it was.
+      const hoursEl = $("#tfpPkgHours"), extraEl = $("#tfpPkgExtraRate");
+      const typedHours = hoursEl ? window.cleanTfpHours(hoursEl.value) : cur.hours;
+      const typedRate = extraEl ? window.cleanExtraHourRate(extraEl.value.trim()) : cur.extraHourRate;
+      const tfpHours = typedHours || cur.hours, tfpRate = typedRate ?? cur.extraHourRate;
+      if (!typedHours) kept.push(`Hours included kept at ${tfpHours} (4 to 12)`);
+      if (typedRate === null) kept.push(`Extra hour kept at ${rupee(tfpRate)}`);
+      if (hoursEl) hoursEl.value = tfpHours;
+      if (extraEl) extraEl.value = tfpRate;
+      if (tfpName !== cur.name || tfpSpecs !== cur.specs || tfpDelivery !== (cur.delivery || "") || tfpHours !== cur.hours || tfpRate !== cur.extraHourRate) {
+        if (keep("wps_tfp_package", JSON.stringify({ ...cur, name: tfpName, specs: tfpSpecs, delivery: tfpDelivery, hours: tfpHours, extraHourRate: tfpRate }))) changed = true;
       }
 
       // The default studio price. Empty is "leave it as it was", not zero: clearing it by accident must not make the studio free.

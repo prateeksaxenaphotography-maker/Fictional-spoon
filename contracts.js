@@ -790,6 +790,36 @@ window.WPS_CONTRACT_ARCHIVE["V3.6-TFP"].status = "Archived — superseded by V3.
   }
 })();
 
+/* ── V4.4 (19 Dec 2026) ──────────────────────────────────────────────────────
+   The owner: a test shoot is for 4 hours at most, and extra hours cost extra
+   studio money (₹1,000 an hour, a figure they can change), booked and paid in
+   advance at their own studio only. A new section, SESSION LENGTH & EXTRA
+   HOURS, goes before DATE TO BE AGREED. It points at the figures "stated with
+   this booking" (the terms window's Session length line and the booking's own
+   record), so the studio changing its rate never rewrites what somebody
+   agreed to. Test shoots only: the paid-shoot contract stays at V4.3. V4.3 is
+   archived unchanged for everyone who agreed to it. */
+(() => {
+  const A = window.WPS_CONTRACT_ARCHIVE;
+  const misses = (window.WPS_CONTRACT_COMPOSE_MISSES = window.WPS_CONTRACT_COMPOSE_MISSES || []);
+  const BEFORE = "\n\nDATE TO BE AGREED\n";
+  const SECTION = "\n\nSESSION LENGTH & EXTRA HOURS\nA test shoot session runs for the hours included with this booking, counted from the confirmed call time; where the booking states no figure, it runs for 4 hours. Arriving late does not move the end of the session.\n\nA longer session is possible only at the Studio's own studio space. Each extra hour, or part of an hour, is charged at the rate stated with this booking. Extra hours booked in advance are added to the quote and paid in full before the shoot day, and count as an amount already paid under clause 6.\n\nA session at the Studio's space may run beyond its booked time on the day only if the Studio agrees and the space is free; the extra time is then charged at the same rate and paid before any files are released. A session at any other venue ends at the included hours.";
+  const from = A["V4.3-TFP"];
+  let text = from.fullText;
+  if (text.split(BEFORE).length !== 2) misses.push("V4.4-TFP: DATE TO BE AGREED");
+  else text = text.replace(BEFORE, () => `${SECTION}${BEFORE}`);
+  A["V4.4-TFP"] = {
+    version: "V4.4-TFP",
+    title: from.title.replace("V4.3", "V4.4"),
+    effectiveDate: "19 December 2026 - Present",
+    status: "Active / Current (Test Shoot / TFP)",
+    summary: from.summary + " A test shoot runs the hours included with its booking (4 where none is stated); extra hours are possible only at the Studio's own space, at the rate stated with the booking, and are paid in advance.",
+    fullText: text
+  };
+  from.effectiveDate = "16 October - 19 December 2026 (superseded by V4.4)";
+  from.status = "Archived - superseded by V4.4 (session length and extra hours)";
+})();
+
 /* ── Location agreement (16 Oct 2026) ────────────────────────────────────────
    Not a client contract: the paper a location's owner or manager signs for a
    shoot at their place, printed from the portfolio builder's Production pages
