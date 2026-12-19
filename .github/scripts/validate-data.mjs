@@ -1422,6 +1422,7 @@ try {
             else ids.add(a.id);
             if (!text(a.label, 80)) fail(`an extra deliverable needs a name of 1-80 characters: ${JSON.stringify(a.label)}`);
             if (!Number.isInteger(a.price) || a.price < 1 || a.price > 1000000) fail(`the extra deliverable "${a.label}" needs a price of ₹1 to ₹1,000,000, not ${JSON.stringify(a.price)}`);
+            if (a.each !== undefined && typeof a.each !== "boolean") fail(`the extra deliverable "${a.label}" has "each" set to ${JSON.stringify(a.each)}; it is true or false`);
           }
         }
       }

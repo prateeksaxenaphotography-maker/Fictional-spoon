@@ -13,6 +13,9 @@
     const studioEmail = window.STUDIO_CONFIG?.email || "prateeksaxenaphotography@gmail.com";
 
     const val = (id) => $("#" + id)?.value.trim() || "";
+    // The rate of an extra chosen after the shoot, in words (the contract's EXTRA EDITED PHOTOS section points here).
+    const eachWords = (x, code) =>
+      `${x.label}: ₹${x.unit.toLocaleString("en-IN")} ${window.addonUnit(x.label)}, chosen after the shoot and paid before delivery.${x.free ? ` One is free with code ${code}.` : ""}`;
     /* Who is booking, and for whom (v623, the owner: "agency or parents if they are filling … it should be someone who is
        getting shot"). The age answer, "Is the talent 18 or over?", is about the talent, the person being photographed, whoever
        fills the form in. "Under 18" with nobody else booking is a child filling the form in for themselves; with "I am
@@ -1180,7 +1183,7 @@
             savingsBadge.textContent = studioText(savingsBadge.textContent);
             // Extras the code gives free, said here too: they are ticked for the client further down.
             const bannerFree = (window.isProductionBrief && window.isProductionBrief()) || !pricesArePublished()
-              ? [] : window.codeFreeExtras(matchedDiscount).map((a) => a.label);
+              ? [] : window.codeFreeExtras(matchedDiscount).map(window.addonFreeName);
             if (bannerFree.length) savingsBadge.textContent += ` Free with this code: ${bannerFree.join(", ")}.`;
             if (btnDiscount) {
               btnDiscount.textContent = "✕ Remove Code";
@@ -1591,9 +1594,33 @@
       // Never take more off than the package costs.
       const sessionAdjust = extrasApply && sessionPreset ? Math.max(-basePrice, bkOpts.sessions.adjust[sessionPreset.key] || 0) : 0;
       // Extras the promo code gives free are on the booking whether or not they are ticked, and cost nothing.
-      const freeAddons = extrasApply && matchedDiscount ? window.codeFreeExtras(matchedDiscount) : [];
+      const freeAddons = !(extrasApply && matchedDiscount) ? [] : window.codeFreeExtras(matchedDiscount)
+        .map((a) => (a.each ? { id: a.id, label: window.addonFreeName(a), price: a.price } : a));
       const freeIds = new Set(freeAddons.map((a) => a.id));
-      const pickedAddons = extrasApply ? bkOpts.addons.filter((a) => !freeIds.has(a.id) && $(`#b_addon_${a.id}`)?.checked) : [];
+      /* The boxes themselves, before anything is priced off them: what a code gives free is on and cannot be taken off,
+         and when the code goes the box goes back to what the client had. Read the other way round, the extra a
+         removed code had put there was still charged until something else on the form changed. */
+      bkOpts.addons.forEach((a) => {
+        const box = $(`#b_addon_${a.id}`);
+        if (!box) return;
+        const priceEl = box.closest("label")?.querySelector("strong");
+        if (freeIds.has(a.id)) {
+          if (box.dataset.free !== "1") { box.dataset.free = "1"; box.dataset.was = box.checked ? "1" : "0"; }
+          box.checked = true;
+          box.disabled = true;
+          if (priceEl) priceEl.innerHTML = `<s style="font-weight: 400;">+₹${a.price.toLocaleString("en-IN")}</s> <span style="color: #059669;">FREE</span>`;
+        } else if (box.dataset.free === "1") {
+          box.checked = box.dataset.was === "1";
+          box.disabled = false;
+          delete box.dataset.free;
+          delete box.dataset.was;
+          if (priceEl) priceEl.textContent = `+₹${a.price.toLocaleString("en-IN")}`;
+        }
+      });
+      const pickedAddons = extrasApply ? bkOpts.addons.filter((a) => !a.each && !freeIds.has(a.id) && $(`#b_addon_${a.id}`)?.checked) : [];
+      // The rates charged after the shoot, and whether a code gives one free: the terms window and the record state them.
+      const eachExtras = !extrasApply ? [] : bkOpts.addons.filter((a) => a.each)
+        .map((a) => ({ label: a.label, unit: a.price, free: freeIds.has(a.id) ? 1 : 0 }));
       const addonsCharge = pickedAddons.reduce((n, a) => n + a.price, 0);
       const extrasCharge = sessionAdjust + addonsCharge;
       const otherDeliverables = extrasApply ? ($("#b_other_deliverables")?.value || "").replace(/\s+/g, " ").trim().slice(0, 400) : "";
@@ -1636,6 +1663,7 @@
         sessionAdjust,
         sessionName: sessionPreset ? sessionPreset.name : "",
         addons: pickedAddons,
+        eachExtras,
         // Given free by the promo code, and which code gave them.
         freeAddons,
         freeAddonsCode: freeAddons.length ? enteredDiscount : "",
@@ -1693,25 +1721,6 @@
           + pickedAddons.map((a) => extraRow(a.label, `+₹${a.price.toLocaleString("en-IN")}`)).join("")
           + freeAddons.map((a) => extraRow(`${a.label} · free with ${enteredDiscount}`, `<s style="font-weight: 400; color: var(--ink-soft);">₹${a.price.toLocaleString("en-IN")}</s> <span style="color: #059669;">FREE</span>`)).join("");
       }
-      // The ticks for them: on and locked while the code is in, and the box goes back as the client had it when the code goes.
-      bkOpts.addons.forEach((a) => {
-        const box = $(`#b_addon_${a.id}`);
-        if (!box) return;
-        const priceEl = box.closest("label")?.querySelector("strong");
-        if (freeIds.has(a.id)) {
-          if (box.dataset.free !== "1") { box.dataset.free = "1"; box.dataset.was = box.checked ? "1" : "0"; }
-          box.checked = true;
-          box.disabled = true;
-          if (priceEl) priceEl.innerHTML = `<s style="font-weight: 400;">+₹${a.price.toLocaleString("en-IN")}</s> <span style="color: #059669;">FREE</span>`;
-        } else if (box.dataset.free === "1") {
-          box.checked = box.dataset.was === "1";
-          box.disabled = false;
-          delete box.dataset.free;
-          delete box.dataset.was;
-          if (priceEl) priceEl.textContent = `+₹${a.price.toLocaleString("en-IN")}`;
-        }
-      });
-
       // ── Studio Policies & Terms block ───────────────────────────────────
       // The Studio Rental and Travel lines in the policies panel are written
       // for a client who sources and pays for the venue. When the studio is
@@ -3401,7 +3410,9 @@
           ((isTfpCat || (bookingCalc && bookingCalc.isCollabBooking))
             ? `Hours included: ${bookingCalc.includedHours}; extra hours only at the Studio's own space, ${rupees(bookingCalc.extraHourRate)} each, a part hour counting as a full one\n` +
               (extraHours ? `Extra hours booked: ${extraHours} — ${rupees(extraHoursFee)}\n` : "")
-            : "");
+            : "") +
+          // The rate of each extra chosen after the shoot, on the record.
+          (isTfpCat ? [] : (bookingCalc && bookingCalc.eachExtras) || []).map((x) => `${eachWords(x, bookingCalc.enteredDiscount)}\n`).join("");
         const recordCostLines = (() => {
           const calc = bookingCalc || {};
           if (isTfpCat || calc.isCollabBooking) {
@@ -4607,6 +4618,15 @@
         }
       }
       
+      // The rate of each extra chosen after the shoot (nothing on a test shoot, a brief, or a contract opened from an
+      // email link).
+      const eachCell = $("#termsEachWrap");
+      if (eachCell) {
+        const rates = (!isTfp && !pinnedVersion && bookingCalc && bookingCalc.eachExtras) || [];
+        eachCell.hidden = !rates.length;
+        $("#termsEach").textContent = rates.map((x) => eachWords(x, bookingCalc.enteredDiscount)).join(" ");
+      }
+
       // This is the screen the signature is actually captured on, so it is the
       // last place that can be left contradicting the form. On an invite that
       // supplies the venue, the stock "locations >20 km require client-funded

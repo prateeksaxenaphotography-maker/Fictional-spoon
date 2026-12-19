@@ -7477,7 +7477,7 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
             if (!row.querySelector("input[type=checkbox]").checked) sessions.hidden.push(k);
             sessions.adjust[k] = raw === "" ? 0 : Number(raw);
           });
-          const addons = [...card.querySelectorAll("[data-bko-addon]")].map((row) => ({ id: row.dataset.bkoAddon, label: row.querySelector("input[type=text]").value, price: row.querySelector("input[type=number]").value }));
+          const addons = [...card.querySelectorAll("[data-bko-addon]")].map((row) => ({ id: row.dataset.bkoAddon, label: row.querySelector("input[type=text]").value, price: row.querySelector("input[type=number]").value, each: row.querySelector("input[type=checkbox]").checked }));
           return { types, sessions, addons };
         };
         // Something typed that would be thrown away on save is said out loud instead, and nothing is saved until it is put right.
@@ -7514,6 +7514,7 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
           const addonRow = (a) => `<div class="bko-row" data-bko-addon="${esc(a.id)}">
             <input type="text" class="bko-input" value="${esc(a.label)}" maxlength="${LIM.addonLabel}" aria-label="Name of the extra" />
             <label class="bko-money"><span>₹</span><input type="number" class="bko-input bko-num" min="1" step="100" value="${a.price}" aria-label="Price of ${esc(a.label)}, in rupees" /></label>
+            <label class="bko-on bko-each"><input type="checkbox"${a.each ? " checked" : ""} aria-label="${esc(a.label)}: charged ${window.addonUnit(a.label)} after the shoot, with nothing to tick at booking" /><span>Charged ${window.addonUnit(a.label)}, after the shoot (nothing to tick)</span></label>
             <button type="button" class="linkish muted" data-bko-del="addon">Remove</button>
           </div>`;
           card.innerHTML = `
@@ -7534,7 +7535,7 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
             ${window.BKOPT_SESSIONS.map(sessRow).join("")}
 
             <h4 class="bko-h">Extra deliverables</h4>
-            <p class="studio-note">Things a client can add to their package, each with its price. They are added to the quote and named in the email and the contract. A client can also type something else they want, which you quote by email.</p>
+            <p class="studio-note">Things a client can add to their package, each with its price. They are added to the quote and named in the email and the contract. Where clients only know after the shoot how many they want, tick “after the shoot”: the booking page and contract then state the price, with nothing to tick. A client can also type something else they want, which you quote by email.</p>
             ${o.addons.length ? o.addons.map(addonRow).join("") : `<p class="studio-note">None yet. Add one below, for example “10 more retouched photos”.</p>`}
             <div class="bko-row bko-new">
               <input type="text" id="bkoNewAddonLabel" class="bko-input" maxlength="${LIM.addonLabel}" placeholder="Add an extra, e.g. 10 more retouched photos" aria-label="An extra deliverable to add" />

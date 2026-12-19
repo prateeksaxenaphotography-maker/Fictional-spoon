@@ -1138,7 +1138,8 @@ window.getBookPictures = getBookPictures;
    Only the CHANGES are stored. With nothing stored every list is exactly what the form had before and no price moves:
      types:    { hidden: [value], labels: { value: "new wording" }, custom: ["a type of the studio's own"] }
      sessions: { adjust: { full: ±₹, halfAm: ±₹, halfPm: ±₹ }, hidden: [key] }   (added to a PAID booking's package rate)
-     addons:   [{ id, label, price }]   (extra deliverables a client may tick; added to the package, paid bookings only)
+     addons:   [{ id, label, price, each }]   (extra deliverables a client may tick, added to the package, paid bookings
+                                          only; where `each` is true it is a rate, charged after the shoot, not a tick)
      at:       ms   (when it was last changed, for the merge) */
 const BKOPT_TYPES = [
   ["Model Portfolio / Comp Card", "Model portfolio / comp card"],
@@ -1162,6 +1163,15 @@ const BKOPT_SESSIONS = [
   { key: "halfPm", value: "Half Day Afternoon (1:30 PM – 5:30 PM)", label: "Half Day Afternoon (1:30 PM – 5:30 PM · 4 Hours)", name: "Half day, afternoon" }
 ];
 const BKOPT_LIMITS = { custom: 12, typeLabel: 60, addons: 12, addonLabel: 80, money: 1000000 };
+// An extra is ticked at booking, or (`each`) charged for each one and chosen after the shoot: nobody can say how many
+// photos they will want before seeing them, so the booking page only states the rate. Where the studio never said, an
+// "extra photos" wording with no number of its own ("10 more photos" is a bundle) is taken to mean each.
+function bkoptEachByWording(label) {
+  return /\b(extra|additional)\b/i.test(label) && /\b(photos?|photographs?|images?|pictures?)\b/i.test(label) && !/\d/.test(label);
+}
+window.addonUnit = (label) => (/\b(photos?|photographs?|images?|pictures?)\b/i.test(label) ? "per photo" : "each");
+// What a code gives free of an extra charged for each one is a single one of them.
+window.addonFreeName = (a) => (a.each ? `${a.label} × 1` : a.label);
 // Whatever is in storage, or in a published file, only ever comes out in this shape.
 function bkoptClean(o) {
   const src = o && typeof o === "object" && !Array.isArray(o) ? o : {};
@@ -1193,7 +1203,7 @@ function bkoptClean(o) {
     let id = /^[a-z0-9]{3,24}$/i.test(String(a.id || "")) ? String(a.id) : "";
     if (!id || ids.has(id)) { id = "x" + Date.now().toString(36) + addons.length; while (ids.has(id)) id += "x"; }
     ids.add(id);
-    addons.push({ id, label, price });
+    addons.push({ id, label, price, each: typeof a.each === "boolean" ? a.each : bkoptEachByWording(label) });
   });
   return { types: { hidden, labels, custom }, sessions: { adjust, hidden: offHours }, addons, at: Number(src.at) > 0 ? Number(src.at) : 0 };
 }
@@ -1374,7 +1384,7 @@ window.bookingDeliverables = function ({ tfp = false, invite = null, promo = nul
     // shoot can carry one when it owes a home studio rental); then the default.
     // Extras the invite gives free are added to whichever line it is, and the
     // default's "(RAW files not included)" goes if it would contradict them.
-    const free = window.codeFreeExtras(invite).map((a) => a.label);
+    const free = window.codeFreeExtras(invite).map(window.addonFreeName);
     const named = (line, from) => ({
       line: free.length ? `${line.replace(RAW_NOT_INCLUDED, "")} + ${free.join(" + ")}` : line,
       from, free
@@ -1399,7 +1409,7 @@ window.bookingDeliverables = function ({ tfp = false, invite = null, promo = nul
    opening the Calendar view. Defined inside a view function, the archive
    simply did not exist on those paths.
    ============================================================ */
-window.ACTIVE_CONTRACTS = { commercial: "V4.3-COMMERCIAL", tfp: "V4.4-TFP" };
+window.ACTIVE_CONTRACTS = { commercial: "V4.4-COMMERCIAL", tfp: "V4.4-TFP" };
 
 /* ============================================================
    § CALL TIME, GRACE PERIOD & NO-SHOW
@@ -8057,12 +8067,14 @@ window.resolveContractArchive = function(version) {
 
                <!-- Extra deliverables the studio offers (Calendar → Booking page), and a box for anything else. Shown for a
                     paid booking with published prices only: a test shoot's deliverables are fixed, and a campaign brief is
-                    quoted on a call. What is ticked is added to the quote; what is typed is quoted by the studio. -->
+                    quoted on a call. What is ticked is added to the quote; what is typed is quoted by the studio. An extra
+                    charged for each one has nothing to tick: its rate is stated, and it is chosen after the shoot. -->
                <div id="bookExtrasWrap" class="bk-extras">
-                 ${bkoptGet().addons.length ? `<fieldset class="bk-addons" id="bookAddons">
+                 ${bkoptGet().addons.some((a) => !a.each) ? `<fieldset class="bk-addons" id="bookAddons">
                    <legend>Add to your package <span class="tm-opt">optional</span></legend>
-                   ${bkoptGet().addons.map((a) => `<label class="check-line bk-addon"><input type="checkbox" id="b_addon_${esc(a.id)}" value="${esc(a.id)}" /><span>${esc(a.label)}</span><strong>+₹${a.price.toLocaleString("en-IN")}</strong></label>`).join("")}
+                   ${bkoptGet().addons.filter((a) => !a.each).map((a) => `<label class="check-line bk-addon"><input type="checkbox" id="b_addon_${esc(a.id)}" value="${esc(a.id)}" /><span>${esc(a.label)}</span><strong>+₹${a.price.toLocaleString("en-IN")}</strong></label>`).join("")}
                  </fieldset>` : ""}
+                 ${bkoptGet().addons.filter((a) => a.each).map((a) => `<p class="bk-rate">${esc(a.label)}: <strong>₹${a.price.toLocaleString("en-IN")} ${window.addonUnit(a.label)}</strong>. Nothing to pick now; ${window.addonUnit(a.label) === "per photo" ? "choose them from your proofing gallery after the shoot" : "ask for it after the shoot"}.</p>`).join("")}
                  <label class="field"><span>Something else you need delivered? <span class="field-opt">(optional)</span></span>
                    <textarea id="b_other_deliverables" rows="2" maxlength="400" placeholder="For example a short reel, prints, or faster delivery. The studio quotes anything extra by email before it is billed."></textarea>
                  </label>
@@ -8332,6 +8344,7 @@ window.resolveContractArchive = function(version) {
                      <div><strong>Production Status:</strong> <span id="termsProductionStatus">Test shoot (collaboration)</span></div>
                      <div><strong>Location:</strong> <span id="termsLocation">Studio Production Space</span></div>
                      <div id="termsHoursWrap" style="grid-column: 1 / -1;" hidden><strong>Session length:</strong> <span id="termsHours"></span></div>
+                     <div id="termsEachWrap" style="grid-column: 1 / -1;" hidden><strong>After the shoot, if you ask:</strong> <span id="termsEach"></span></div>
                    </div>
  
                    <!-- The clauses. Filled by openTermsModal from the contract

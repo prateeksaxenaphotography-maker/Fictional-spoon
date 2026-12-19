@@ -3552,6 +3552,10 @@ html.theme-dark .pp-save-state.is-live { color: #6ee7b7; }
 .bk-addon { align-items: center; }
 .bk-addon > span { flex: 1 1 auto; }
 .bk-addon strong { margin-left: auto; white-space: nowrap; font-family: var(--mono-font); font-size: var(--font-sm); color: var(--ink); }
+/* An extra chosen after the shoot: its rate, said in a line, with nothing to tick. */
+.bk-rate { margin: 0 0 var(--sp-3); font-size: var(--font-sm); color: var(--ink-soft); }
+.bk-rate strong { color: var(--ink); white-space: nowrap; }
+.bko-each { flex-basis: auto; min-width: 0; }
 
 .tm-card {
   position: relative; margin: 0; padding: var(--sp-5) var(--sp-4) var(--sp-4);

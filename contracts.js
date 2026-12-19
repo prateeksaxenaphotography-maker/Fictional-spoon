@@ -820,6 +820,29 @@ window.WPS_CONTRACT_ARCHIVE["V3.6-TFP"].status = "Archived — superseded by V3.
   from.status = "Archived - superseded by V4.4 (session length and extra hours)";
 })();
 
+/* ── V4.4 paid shoot (19 Dec 2026) ───────────────────────────────────────────
+   The owner: an extra edited photo is charged per photo, the contracts say
+   so, and it is chosen after the shoot, not at booking. A new section, EXTRA EDITED PHOTOS, closes the paid-shoot contract.
+   Like the test shoot's extra hours, it points at the rate "stated with this
+   booking" (the terms window's "After the shoot, if you ask" line and the
+   booking's own record), so changing the price never rewrites what somebody
+   agreed to. V4.3 is archived unchanged for everyone who agreed to it. */
+(() => {
+  const A = window.WPS_CONTRACT_ARCHIVE;
+  const SECTION = "\n\nEXTRA EDITED PHOTOS\nThe edited photographs included are those of the package stated in this booking. Any further photograph the Client asks to have edited, chosen from the proofing gallery after the shoot, is charged per photograph at the rate stated with this booking; where the booking states no rate, the price is agreed in writing before the work is done. These are invoiced separately and paid before they are delivered.";
+  const from = A["V4.3-COMMERCIAL"];
+  A["V4.4-COMMERCIAL"] = {
+    version: "V4.4-COMMERCIAL",
+    title: from.title.replace("V4.3", "V4.4"),
+    effectiveDate: "19 December 2026 - Present",
+    status: "Active / Current (Paid Commercial)",
+    summary: from.summary + " Each extra edited photograph is charged per photograph, at the rate stated with the booking.",
+    fullText: from.fullText + SECTION
+  };
+  from.effectiveDate = "16 October - 19 December 2026 (superseded by V4.4)";
+  from.status = "Archived - superseded by V4.4 (extra edited photos charged per photograph)";
+})();
+
 /* ── Location agreement (16 Oct 2026) ────────────────────────────────────────
    Not a client contract: the paper a location's owner or manager signs for a
    shoot at their place, printed from the portfolio builder's Production pages
