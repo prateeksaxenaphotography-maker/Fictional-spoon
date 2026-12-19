@@ -4015,8 +4015,8 @@ window.WPS_DATA = {
     ],
     "paymentScheduleType": "503020",
     "productionScheduleType": "503020",
-    "updatedAt": 1797589784908,
-    "syncedAt": 1797589784908,
+    "updatedAt": 1797683115251,
+    "syncedAt": 1797683115251,
     "testShootLimits": {
       "default": 3,
       "months": {},
@@ -4159,13 +4159,15 @@ window.WPS_DATA = {
       "id": "pkg_1",
       "name": "Basic Test / Comp Card",
       "price": 6000,
-      "specs": "20 Proof Clicks + 0 Retouched (No RAW files delivered)"
+      "specs": "20 Proof Clicks + 0 Retouched (No RAW files delivered)",
+      "studioFee": 0
     },
     {
       "id": "pkg_2",
       "name": "Mini Portfolio",
       "price": 8000,
-      "specs": "25 Proof Clicks + 3-5 Retouched Clicks (No RAW files delivered)"
+      "specs": "25 Proof Clicks + 3-5 Retouched Clicks (No RAW files delivered)",
+      "studioFee": 0
     },
     {
       "id": "pkg_3",
@@ -4293,7 +4295,7 @@ window.WPS_DATA = {
   "SETTINGS_AT": {
     "INVITE_CODES": 1797589672592,
     "PROMO_CODES": 1797589778643,
-    "PACKAGES": 1797575090324,
+    "PACKAGES": 1797683091212,
     "TFP_PACKAGE": 1793989181767,
     "HOME_STUDIO_RATE": 1797575078647,
     "PORTFOLIO_PDF": 1797356484525,
@@ -4301,7 +4303,7 @@ window.WPS_DATA = {
     "BOOK_PICTURES": 1795976589483,
     "STUDIO": 1797589037860,
     "MEASURE_UNITS": 1797353484985,
-    "HOME_STUDIO_RATE_TFP": 1797264656299
+    "HOME_STUDIO_RATE_TFP": 1797683105098
   },
   "TESTIMONIALS": {
     "items": [
