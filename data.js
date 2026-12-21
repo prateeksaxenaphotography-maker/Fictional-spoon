@@ -3877,8 +3877,8 @@ window.WPS_DATA = {
           "status": "confirmed",
           "type": "Selective Collaboration (TFP)",
           "contractVersion": "Not Required",
-          "part": "am",
-          "updatedAt": 1797575098253
+          "part": "full",
+          "updatedAt": 1797854273240
         }
       ],
       "2026-12-12": [
@@ -4037,8 +4037,8 @@ window.WPS_DATA = {
     ],
     "paymentScheduleType": "503020",
     "productionScheduleType": "503020",
-    "updatedAt": 1797851088740,
-    "syncedAt": 1797851088740,
+    "updatedAt": 1797854286137,
+    "syncedAt": 1797854286137,
     "testShootLimits": {
       "default": 3,
       "months": {},
