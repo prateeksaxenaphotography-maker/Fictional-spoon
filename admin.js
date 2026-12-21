@@ -6852,7 +6852,7 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
                   <label class="dam-field"><span>Project type</span><input type="text" id="eb_type" value="${esc(b.type || "Shoot")}" /></label>
                   <label class="dam-field"><span>Duration</span><select id="eb_duration">${durAsBooked}${dur("Full Day", "Full day")}${dur("Half Day (Morning)", "Half day · morning (9 AM – 1 PM)")}${dur("Half Day (Afternoon)", "Half day · afternoon (2 PM – 6 PM)")}${dur("Half Day (Flexible)", "Half day · flexible hours")}</select></label>
                 </div>
-                <p class="dam-hint" data-kinds="booking test hold pencil">A morning or afternoon half day takes only that half of the date; the other half stays open to clients. A full day takes the whole date, and so do flexible or custom hours on a paid booking. A test shoot holds just the morning unless you pick the afternoon here (or set it to a full day).</p>
+                <p class="dam-hint" data-kinds="booking test hold pencil">For a client booking or hold, visitors see the whole date as booked, even for a half day; only you see which half is taken. A test shoot holds just the morning unless you pick the afternoon here (or set it to a full day), and visitors can still ask for its other half.</p>
                 <div class="dam-row" data-kinds="booking test hold pencil assisting meeting">
                   <label class="dam-field"><span id="eb_emailLabel">Email</span><input type="email" id="eb_email" value="${esc(b.email || "")}" /></label>
                   <label class="dam-field"><span id="eb_phoneLabel">Phone</span><input type="tel" id="eb_phone" value="${esc(b.phone || "")}" /></label>
@@ -7088,7 +7088,7 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
                     </select>
                   </label>
                 </div>
-                <p class="dam-hint">A morning or afternoon half day takes only that half of the date; the other half stays open to clients. A test shoot holds just the morning unless you pick the afternoon.</p>
+                <p class="dam-hint">For a client booking or hold, visitors see the whole date as booked, even for a half day; only you see which half is taken. A test shoot holds just the morning unless you pick the afternoon, and visitors can still ask for its other half.</p>
                 <div class="dam-row" id="m_roleRow" hidden>
                   <label class="dam-field"><span>Their role</span><select id="m_requesterRole">${window.testShootRoleOptions("")}</select></label>
                 </div>

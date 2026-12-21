@@ -5772,7 +5772,11 @@ window.resolveContractArchive = function(version) {
     /* Which halves of the day the firm entries take. A day with one half-day booking is HALF booked: the other half can
        still be asked for and is not flagged as already taken. isBooked stays "any firm entry", so everything that asks
        it keeps its meaning; the picker, the date badge, the studio email and the admin grid ask these as well. */
-    const takenParts = firm.map(bookingDayPart);
+    /* A client's half day is the studio's own knowledge (Dec 2026, the owner: "even if it's a half day booking for an
+       external client … the site should show it's booked for the day; it is half day for the admin"). A visitor sees the
+       whole date taken; the studio, signed in, sees which half is free. A test shoot still holds half for everyone. */
+    const studio = isAdmin();
+    const takenParts = firm.map((b) => (studio || isTestShootBooking(b) ? bookingDayPart(b) : "full"));
     const takenAm = takenParts.some((p) => p === "am" || p === "full");
     const takenPm = takenParts.some((p) => p === "pm" || p === "full");
     const isHalfBooked = isBooked && takenAm !== takenPm;
