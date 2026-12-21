@@ -522,7 +522,7 @@
           <div class="dp-legend">
             <span class="dp-legend-item"><span class="dp-legend-dot dot-available"></span> Open</span>
             <span class="dp-legend-item"><span class="dp-legend-dot dot-booked"></span> Booked</span>
-            <span class="dp-legend-item"><span class="dp-legend-dot dot-half"></span> One half free</span>
+            ${isUserAdmin ? `<span class="dp-legend-item"><span class="dp-legend-dot dot-half"></span> One half free</span>` : ""}
             <span class="dp-legend-item"><span class="dp-legend-dot dot-testshoot"></span> Test shoot</span>
             <span class="dp-legend-item"><span class="dp-legend-dot dot-workshop"></span> Workshop</span>
             <span class="dp-legend-item"><span class="dp-legend-dot dot-assisting"></span> Assisting</span>
