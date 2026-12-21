@@ -843,6 +843,32 @@ window.WPS_CONTRACT_ARCHIVE["V3.6-TFP"].status = "Archived — superseded by V3.
   from.status = "Archived - superseded by V4.4 (extra edited photos charged per photograph)";
 })();
 
+/* ── V4.5 test shoot (19 Dec 2026) ───────────────────────────────────────────
+   The owner asked whether an extra edited photo can be charged on a test shoot
+   too: V4.4-TFP gave only the photos stated in the booking and named no price
+   for more. The same section as the paid shoot's now goes before DATE TO BE
+   AGREED. V4.4 is archived unchanged for everyone who agreed to it. */
+(() => {
+  const A = window.WPS_CONTRACT_ARCHIVE;
+  const misses = (window.WPS_CONTRACT_COMPOSE_MISSES = window.WPS_CONTRACT_COMPOSE_MISSES || []);
+  const BEFORE = "\n\nDATE TO BE AGREED\n";
+  const SECTION = "\n\nEXTRA EDITED PHOTOS\nThe retouched photographs that come with this session are those stated in this booking. Asking for more is optional. Any further photograph the Participant asks to have edited, chosen from the proofing gallery after the shoot, is charged per photograph at the rate stated with this booking; where the booking states no rate, the price is agreed in writing before the work is done. These are invoiced separately and paid before they are delivered.";
+  const from = A["V4.4-TFP"];
+  let text = from.fullText;
+  if (text.split(BEFORE).length !== 2) misses.push("V4.5-TFP: DATE TO BE AGREED");
+  else text = text.replace(BEFORE, () => `${SECTION}${BEFORE}`);
+  A["V4.5-TFP"] = {
+    version: "V4.5-TFP",
+    title: from.title.replace("V4.4", "V4.5"),
+    effectiveDate: "19 December 2026 - Present",
+    status: "Active / Current (Test Shoot / TFP)",
+    summary: from.summary + " Each extra edited photograph is optional and charged per photograph, at the rate stated with the booking.",
+    fullText: text
+  };
+  from.effectiveDate = "19 December 2026 (superseded by V4.5)";
+  from.status = "Archived - superseded by V4.5 (extra edited photos charged per photograph)";
+})();
+
 /* ── Location agreement (16 Oct 2026) ────────────────────────────────────────
    Not a client contract: the paper a location's owner or manager signs for a
    shoot at their place, printed from the portfolio builder's Production pages

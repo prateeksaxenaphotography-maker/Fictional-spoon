@@ -1409,7 +1409,7 @@ window.bookingDeliverables = function ({ tfp = false, invite = null, promo = nul
    opening the Calendar view. Defined inside a view function, the archive
    simply did not exist on those paths.
    ============================================================ */
-window.ACTIVE_CONTRACTS = { commercial: "V4.4-COMMERCIAL", tfp: "V4.4-TFP" };
+window.ACTIVE_CONTRACTS = { commercial: "V4.4-COMMERCIAL", tfp: "V4.5-TFP" };
 
 /* ============================================================
    § CALL TIME, GRACE PERIOD & NO-SHOW
@@ -8068,13 +8068,16 @@ window.resolveContractArchive = function(version) {
                <!-- Extra deliverables the studio offers (Calendar → Booking page), and a box for anything else. Shown for a
                     paid booking with published prices only: a test shoot's deliverables are fixed, and a campaign brief is
                     quoted on a call. What is ticked is added to the quote; what is typed is quoted by the studio. An extra
-                    charged for each one has nothing to tick: its rate is stated, and it is chosen after the shoot. -->
+                    charged for each one has nothing to tick: its rate is stated above, and it is chosen after the shoot. -->
+               <!-- The rates charged after the shoot, test shoots included. -->
+               <div id="bookRates" class="bk-extras">
+                 ${bkoptGet().addons.filter((a) => a.each).map((a) => `<p class="bk-rate">${esc(a.label)}: <strong>₹${a.price.toLocaleString("en-IN")} ${window.addonUnit(a.label)}</strong>. Nothing to pick now; ${window.addonUnit(a.label) === "per photo" ? "choose them from your proofing gallery after the shoot" : "ask for it after the shoot"}.</p>`).join("")}
+               </div>
                <div id="bookExtrasWrap" class="bk-extras">
                  ${bkoptGet().addons.some((a) => !a.each) ? `<fieldset class="bk-addons" id="bookAddons">
                    <legend>Add to your package <span class="tm-opt">optional</span></legend>
                    ${bkoptGet().addons.filter((a) => !a.each).map((a) => `<label class="check-line bk-addon"><input type="checkbox" id="b_addon_${esc(a.id)}" value="${esc(a.id)}" /><span>${esc(a.label)}</span><strong>+₹${a.price.toLocaleString("en-IN")}</strong></label>`).join("")}
                  </fieldset>` : ""}
-                 ${bkoptGet().addons.filter((a) => a.each).map((a) => `<p class="bk-rate">${esc(a.label)}: <strong>₹${a.price.toLocaleString("en-IN")} ${window.addonUnit(a.label)}</strong>. Nothing to pick now; ${window.addonUnit(a.label) === "per photo" ? "choose them from your proofing gallery after the shoot" : "ask for it after the shoot"}.</p>`).join("")}
                  <label class="field"><span>Something else you need delivered? <span class="field-opt">(optional)</span></span>
                    <textarea id="b_other_deliverables" rows="2" maxlength="400" placeholder="For example a short reel, prints, or faster delivery. The studio quotes anything extra by email before it is billed."></textarea>
                  </label>

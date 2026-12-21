@@ -14,8 +14,8 @@
 
     const val = (id) => $("#" + id)?.value.trim() || "";
     // The rate of an extra chosen after the shoot, in words (the contract's EXTRA EDITED PHOTOS section points here).
-    const eachWords = (x, code) =>
-      `${x.label}: ₹${x.unit.toLocaleString("en-IN")} ${window.addonUnit(x.label)}, chosen after the shoot and paid before delivery.${x.free ? ` One is free with code ${code}.` : ""}`;
+    const eachWords = (x) =>
+      `${x.label}: ₹${x.unit.toLocaleString("en-IN")} ${window.addonUnit(x.label)}, chosen after the shoot and paid before delivery.${x.free ? ` One is free with code ${x.code}.` : ""}`;
     /* Who is booking, and for whom (v623, the owner: "agency or parents if they are filling … it should be someone who is
        getting shot"). The age answer, "Is the talent 18 or over?", is about the talent, the person being photographed, whoever
        fills the form in. "Under 18" with nobody else booking is a child filling the form in for themselves; with "I am
@@ -1618,9 +1618,11 @@
         }
       });
       const pickedAddons = extrasApply ? bkOpts.addons.filter((a) => !a.each && !freeIds.has(a.id) && $(`#b_addon_${a.id}`)?.checked) : [];
-      // The rates charged after the shoot, and whether a code gives one free: the terms window and the record state them.
-      const eachExtras = !extrasApply ? [] : bkOpts.addons.filter((a) => a.each)
-        .map((a) => ({ label: a.label, unit: a.price, free: freeIds.has(a.id) ? 1 : 0 }));
+      // The rates charged after the shoot, test shoots included, and whether a code gives one free (the promo code on a
+      // paid booking, the invite code on a test shoot): the terms window and the record state them.
+      const giftIds = isCollabBooking ? new Set(window.codeFreeExtras(isValidInvite ? matchedInvite : null).map((a) => a.id)) : freeIds;
+      const eachExtras = extrasBriefMode || !pricesArePublished() ? [] : bkOpts.addons.filter((a) => a.each)
+        .map((a) => ({ label: a.label, unit: a.price, free: giftIds.has(a.id) ? 1 : 0, code: isCollabBooking ? enteredCode : enteredDiscount }));
       const addonsCharge = pickedAddons.reduce((n, a) => n + a.price, 0);
       const extrasCharge = sessionAdjust + addonsCharge;
       const otherDeliverables = extrasApply ? ($("#b_other_deliverables")?.value || "").replace(/\s+/g, " ").trim().slice(0, 400) : "";
@@ -1853,6 +1855,8 @@
       // The extra deliverables and the "something else" box are for a paid booking with prices to quote from.
       const extrasWrapEl = $("#bookExtrasWrap");
       if (extrasWrapEl) extrasWrapEl.style.display = (pricesKnown && !isCollabBooking && !extrasBriefMode) ? "" : "none";
+      const ratesEl = $("#bookRates");
+      if (ratesEl) ratesEl.style.display = (pricesKnown && !extrasBriefMode) ? "" : "none";
 
       if (!pricesKnown) {
         if (finalPriceSummaryBox) finalPriceSummaryBox.style.display = "none";
@@ -3412,7 +3416,7 @@
               (extraHours ? `Extra hours booked: ${extraHours} — ${rupees(extraHoursFee)}\n` : "")
             : "") +
           // The rate of each extra chosen after the shoot, on the record.
-          (isTfpCat ? [] : (bookingCalc && bookingCalc.eachExtras) || []).map((x) => `${eachWords(x, bookingCalc.enteredDiscount)}\n`).join("");
+          ((bookingCalc && bookingCalc.eachExtras) || []).map((x) => `${eachWords(x)}\n`).join("");
         const recordCostLines = (() => {
           const calc = bookingCalc || {};
           if (isTfpCat || calc.isCollabBooking) {
@@ -4618,13 +4622,12 @@
         }
       }
       
-      // The rate of each extra chosen after the shoot (nothing on a test shoot, a brief, or a contract opened from an
-      // email link).
+      // The rate of each extra chosen after the shoot (nothing on a brief, or a contract opened from an email link).
       const eachCell = $("#termsEachWrap");
       if (eachCell) {
-        const rates = (!isTfp && !pinnedVersion && bookingCalc && bookingCalc.eachExtras) || [];
+        const rates = (!pinnedVersion && bookingCalc && bookingCalc.eachExtras) || [];
         eachCell.hidden = !rates.length;
-        $("#termsEach").textContent = rates.map((x) => eachWords(x, bookingCalc.enteredDiscount)).join(" ");
+        $("#termsEach").textContent = rates.map(eachWords).join(" ");
       }
 
       // This is the screen the signature is actually captured on, so it is the
