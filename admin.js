@@ -7036,11 +7036,12 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
                 const name = window.testShootMonthName(sp.monthKey);
                 return `<p class="dam-limit" style="margin: 0 0 12px; padding: 8px 12px; border-radius: 8px; background: ${sp.full ? "rgba(220,38,38,0.08)" : "var(--bone)"}; border: 1px solid ${sp.full ? "rgba(220,38,38,0.3)" : "var(--line)"}; font-size: var(--font-xs); line-height: 1.5;">Test shoots in ${esc(name)}: <strong>${sp.used} of ${sp.limit}</strong> confirmed${sp.full ? " — full for clients. You can still add one here; the limit is only for them." : ` — ${sp.left} place${sp.left === 1 ? "" : "s"} left.`}</p>`;
               })()}
-              <div class="dam-section-head"><h3>Mark this day</h3><span class="dam-hint">One tap. Workshop, Assisting and Meeting then open their details; Hold and Test shoot use the name and notes below if typed.</span></div>
+              <div class="dam-section-head"><h3>Mark this day</h3><span class="dam-hint">One tap. Client shoot, Workshop, Assisting and Meeting then open their details; Hold and Test shoot use the name and notes below if typed.</span></div>
               <div class="dam-chips">
                 <button type="button" class="dam-chip chip-block" id="toggleBlockBtn">${blockLabel}</button>
                 <button type="button" class="dam-chip chip-pencil" id="quickPencilBtn" title="They say they will book. Only you see it; the day stays open to everyone else.">Pencil in</button>
                 <button type="button" class="dam-chip chip-hold" id="quickHoldBtn" title="The day is taken for them until the contract is signed. Visitors see it as taken.">Hold</button>
+                <button type="button" class="dam-chip chip-booking" id="quickClientBtn" title="A client has booked. The day is taken for them, and visitors see it as booked.">Client shoot</button>
                 <button type="button" class="dam-chip chip-test" id="quickTestShootBtn">Test shoot</button>
                 <button type="button" class="dam-chip chip-workshop" id="quickWorkshopBtn">Workshop</button>
                 <button type="button" class="dam-chip chip-assisting" id="quickAssistingBtn">Assisting</button>
@@ -7150,6 +7151,22 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
 
       $("#quickHoldBtn")?.addEventListener("click", () => {
         markThenDetail({ name: $("#m_clientName").value.trim() || "Anticipated Client Hold", type: $("#m_clientType").value.trim() || "Tentative Hold", notes: $("#m_clientNotes").value.trim(), isTentative: true, status: "tentative", contractVersion: "Pending Agreement", agreedToTerms: false, email: $("#m_clientEmail").value.trim(), phone: ($("#m_clientPhone")?.value || "").trim() }, `${dKey} held — visitors see it as taken until you release it. Add who it is.`);
+      });
+
+      /* A client has booked (Dec 2026, the owner: "shouldn't it have blocked for a client"): the day is taken for them,
+         as a confirmed booking whose contract is still to be agreed, and visitors see it as booked. Only the form's
+         session, project type, name and contact are used if typed; the name is asked for next. A test-shoot type
+         picked in the form makes a test shoot, which has its own chip, so it is not carried over. */
+      $("#quickClientBtn")?.addEventListener("click", () => {
+        const typed = $("#m_clientType").value.trim();
+        markThenDetail({
+          name: $("#m_clientName").value.trim() || "Client Booking",
+          type: !typed || window.isTestShootType(typed) ? "Shoot" : typed,
+          duration: $("#m_clientDuration")?.value || "Full Day",
+          notes: $("#m_clientNotes").value.trim(),
+          isTentative: false, status: "confirmed", contractVersion: "Pending Agreement", agreedToTerms: false,
+          email: $("#m_clientEmail").value.trim(), phone: ($("#m_clientPhone")?.value || "").trim()
+        }, `${dKey} booked for a client. Visitors see it as taken. Add who it is.`);
       });
 
       /* The studio's own days (v592): one tap marks the day, then its own form

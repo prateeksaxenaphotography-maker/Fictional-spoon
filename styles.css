@@ -2601,6 +2601,7 @@ body.wps-no-pricing.wps-rental-quote #finalPriceSummaryBox { display: block !imp
 .dam-chip:hover { border-color: var(--ink); }
 .chip-block::before { background: var(--ink); }
 .chip-hold::before { background: #6B5BD2; }
+.chip-booking::before { background: var(--accent-text); }
 .chip-test::before { background: #2C6BB5; }
 .chip-workshop::before { background: #B7791F; }
 .chip-assisting::before { background: #B23A5A; }
