@@ -3890,6 +3890,28 @@ window.WPS_DATA = {
           "part": "full",
           "shootId": "mxoxgzqbocm5n6"
         }
+      ],
+      "2026-12-31": [
+        {
+          "id": "b_1797851046890_vzs4",
+          "isTentative": false,
+          "status": "confirmed",
+          "type": "Fashion Editorial",
+          "contractVersion": "Pending Agreement",
+          "part": "full",
+          "updatedAt": 1797851046890
+        }
+      ],
+      "2027-01-01": [
+        {
+          "id": "b_1797851064368_q9k8",
+          "isTentative": false,
+          "status": "confirmed",
+          "type": "Fashion Editorial",
+          "contractVersion": "Pending Agreement",
+          "part": "full",
+          "updatedAt": 1797851064368
+        }
       ]
     },
     "removedBookingIds": [
@@ -4015,8 +4037,8 @@ window.WPS_DATA = {
     ],
     "paymentScheduleType": "503020",
     "productionScheduleType": "503020",
-    "updatedAt": 1797696609934,
-    "syncedAt": 1797696609934,
+    "updatedAt": 1797851088740,
+    "syncedAt": 1797851088740,
     "testShootLimits": {
       "default": 3,
       "months": {},
