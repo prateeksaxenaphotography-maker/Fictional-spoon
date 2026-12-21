@@ -869,6 +869,42 @@ window.WPS_CONTRACT_ARCHIVE["V3.6-TFP"].status = "Archived — superseded by V3.
   from.status = "Archived - superseded by V4.5 (extra edited photos charged per photograph)";
 })();
 
+/* ── V4.5 paid shoot, V4.6 test shoot (21 Dec 2026) ──────────────────────────
+   The owner: RAW images, or RAW files of video, are not shared in any case
+   unless explicitly spoken about and documented over email, with the charges
+   and the rights of use. The paid contract offered them "under a separate
+   written buyout", the test shoot one "by separate written agreement", and
+   neither named video. Each old sentence now points at one section, the same in
+   both, at the end. The versions before are archived unchanged for everyone who
+   agreed to them. */
+(() => {
+  const A = window.WPS_CONTRACT_ARCHIVE;
+  const misses = (window.WPS_CONTRACT_COMPOSE_MISSES = window.WPS_CONTRACT_COMPOSE_MISSES || []);
+  const POINTER = "RAW files and raw video footage are not shared, except as set out under RAW FILES & RAW VIDEO FOOTAGE below.";
+  const section = (who) => `\n\nRAW FILES & RAW VIDEO FOOTAGE\nRAW image files and raw video footage are not shared in any case. The only exception is where the Studio and the ${who} have explicitly discussed it and both have confirmed it by email, and that email states which files are to be shared, the charges for them and the rights of use that come with them. A phone call, a chat message or a verbal agreement is not enough. The charges are paid in full before any file is handed over, and the files may be used only as that email states. Without such an email, no package, extra, code, payment or other part of these terms gives a right to RAW files or raw footage.`;
+  [
+    { was: "V4.4-COMMERCIAL", now: "V4.5-COMMERCIAL", who: "Client", label: "Paid Commercial",
+      sentence: "RAW unedited files are not included in any package. Where the Client wants them, they are available only under a separate written buyout, agreed and paid for in advance." },
+    { was: "V4.5-TFP", now: "V4.6-TFP", who: "Participant", label: "Test Shoot / TFP",
+      sentence: "RAW unedited files are not included. Where the Participant wants them, they are available only by separate written agreement with the Studio, for an additional fee agreed in advance." }
+  ].forEach(({ was, now, who, label, sentence }) => {
+    const from = A[was];
+    if (from.fullText.split(sentence).length !== 2) misses.push(`${now}: ${sentence.slice(0, 60)}`);
+    const short = now.split("-")[0];
+    A[now] = {
+      version: now,
+      title: from.title.replace(was.split("-")[0], short),
+      effectiveDate: "21 December 2026 - Present",
+      status: `Active / Current (${label})`,
+      summary: from.summary.replace(", and makes RAW files available under a separate paid buyout rather than refusing them outright", "")
+        + " RAW files and raw video footage are not shared unless both confirm it by email, with the charges and the rights of use.",
+      fullText: from.fullText.replace(sentence, () => POINTER) + section(who)
+    };
+    from.effectiveDate = `19 - 21 December 2026 (superseded by ${short})`;
+    from.status = `Archived - superseded by ${short} (RAW files and raw video footage only by email agreement)`;
+  });
+})();
+
 /* ── Location agreement (16 Oct 2026) ────────────────────────────────────────
    Not a client contract: the paper a location's owner or manager signs for a
    shoot at their place, printed from the portfolio builder's Production pages

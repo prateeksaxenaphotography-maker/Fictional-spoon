@@ -1409,7 +1409,7 @@ window.bookingDeliverables = function ({ tfp = false, invite = null, promo = nul
    opening the Calendar view. Defined inside a view function, the archive
    simply did not exist on those paths.
    ============================================================ */
-window.ACTIVE_CONTRACTS = { commercial: "V4.4-COMMERCIAL", tfp: "V4.5-TFP" };
+window.ACTIVE_CONTRACTS = { commercial: "V4.5-COMMERCIAL", tfp: "V4.6-TFP" };
 
 /* ============================================================
    § CALL TIME, GRACE PERIOD & NO-SHOW
@@ -8232,7 +8232,7 @@ window.resolveContractArchive = function(version) {
                    <li id="policyLateArrival" style="display: none; gap: 10px; align-items: flex-start; font-size: var(--font-xs); line-height: 1.55; color: var(--ink-soft);"><span aria-hidden="true" style="flex: 0 0 20px; font-size: var(--font-sm); line-height: 1.4;">⏰</span><span id="policyLateArrivalText"></span></li>
                    <li style="display: flex; gap: 10px; align-items: flex-start; font-size: var(--font-xs); line-height: 1.55; color: var(--ink-soft);">
                      <span aria-hidden="true" style="flex: 0 0 20px; font-size: var(--font-sm); line-height: 1.4;">🔒</span>
-                     <span><strong style="color: var(--ink);">Camera &amp; Media Protection:</strong> Please don't handle the studio's equipment or delete anything from its cameras or cards. The raw captures stay the studio's unless bought out.</span>
+                     <span><strong style="color: var(--ink);">Camera &amp; Media Protection:</strong> Please don't handle the studio's equipment or delete anything from its cameras or cards. RAW files and raw video footage aren't shared, unless we both confirm it by email with the charges and usage rights.</span>
                    </li>
                  </ul>
                  </div>
@@ -8403,7 +8403,7 @@ window.resolveContractArchive = function(version) {
                Camera &amp; memory cards (contract clause 5)
              </div>
              <p style="font-size: var(--font-xs); color: var(--ink); margin: 0 0 8px; line-height: 1.5; font-weight: 500;">
-               Please don't handle the studio's cameras, cards or tethering, or delete anything from them. The equipment belongs to the studio, and the raw captures stay the studio's unless you buy them out.
+               Please don't handle the studio's cameras, cards or tethering, or delete anything from them. The equipment belongs to the studio. RAW files and raw video footage aren't shared, unless we both confirm it by email with the charges and usage rights.
              </p>
              <p style="font-size: var(--font-xs); color: var(--ink); margin: 0; line-height: 1.5; font-weight: 500;">
                The studio makes the final choice of which frames are culled and retouched, within what your package includes.
@@ -8452,7 +8452,7 @@ window.resolveContractArchive = function(version) {
                <legend class="bk-legend" id="bkPackageLegend">Choose a package</legend>
                <div class="bk-step-head" aria-hidden="true"><h2 id="bkPackageTitle">Choose a package</h2></div>
                ${codeBlock}${lockedCard}${packageBlock}
-               <p class="bk-still" id="stillOnlyNote">Still photography only · RAW files are not included.</p>
+               <p class="bk-still" id="stillOnlyNote">Still photography only · RAW files aren't shared.</p>
              </fieldset>
              <fieldset id="bookShootFs" class="bk-step">
                <legend class="bk-legend" id="bkWhereLegend">Where and when</legend>
