@@ -2041,6 +2041,86 @@ window.resolveContractArchive = function(version) {
     return "";
   };
 
+  /* Has this person worked with the studio before? (Dec 2026) The Upload page asks as the studio types a model's name and
+     links, so a returning model is noticed rather than remembered. A shared link of ANY kind (Instagram, Kavyar,
+     LinkedIn, Behance, a website, an email) is a sure match; a name alone is only a "maybe", because two people share a
+     name and one person spells it two ways. Everyone the studio has credited as talent counts: its model list and every
+     album, apart from the album being edited. Nothing here is saved or published; it only reads. */
+  const linkIdentity = (l) => {
+    if (!l) return "";
+    if (l.kind === "email") return "email:" + String(l.label || "").trim().toLowerCase();
+    const u = String(l.url || "").toLowerCase().replace(/^https?:\/\/(www\.)?/, "").replace(/[?#].*$/, "").replace(/\/+$/, "");
+    return u ? `${l.kind}:${u}` : "";
+  };
+  const nameTokens = (s) => String(s || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter(Boolean);
+  const sameName = (a, b) => {
+    const x = nameTokens(a), y = nameTokens(b);
+    if (!x.length || !y.length) return false;
+    if (x.slice().sort().join(" ") === y.slice().sort().join(" ")) return true;
+    return x.length > 1 && y.length > 1 && x[0] === y[0] && x[x.length - 1] === y[y.length - 1];
+  };
+  // "A (@a; a.com), B (@b)" into its people; commas inside the brackets do not split.
+  const splitCredit = (text) => {
+    const out = []; let depth = 0, cur = "";
+    for (const ch of String(text || "")) {
+      if (ch === "(") depth++; else if (ch === ")") depth = Math.max(0, depth - 1);
+      if (ch === "," && !depth) { out.push(cur); cur = ""; } else cur += ch;
+    }
+    out.push(cur);
+    return out.map((x) => x.trim()).filter((x) => x && x !== "—");
+  };
+  window.findPastModels = function ({ credits = [], links = [], skipId = "" } = {}) {
+    const own = (id) => /nerdyphotographer/.test(id);
+    const label = new Map(), typedKeys = new Set(), typedNames = [];
+    const addTyped = (l) => { const id = linkIdentity(l); if (id && !own(id)) { typedKeys.add(id); label.set(id, l.kind === "instagram" || l.kind === "email" ? l.label : SOCIAL_LABEL[l.kind] || l.kind); } };
+    credits.flatMap(splitCredit).forEach((entry) => {
+      const name = getTalentCleanName(entry);
+      if (name) typedNames.push(name);
+      socialsFromCredit(entry).forEach(addTyped);
+    });
+    links.flatMap((v) => String(v || "").split(",")).map((v) => classifySocial(v)).forEach(addTyped);
+    if (!typedKeys.size && !typedNames.length) return [];
+
+    const people = new Map();
+    const person = (name) => {
+      const k = modelKeyOf(name) || name.toLowerCase();
+      if (!people.has(k)) people.set(k, { name, keys: new Set(), albums: [], onList: false });
+      return people.get(k);
+    };
+    modelRoster().forEach((rec) => {
+      const name = String((rec && (rec.name || getTalentCleanName(rec.talent))) || "").trim();
+      if (!name) return;
+      const p = person(name); p.onList = true;
+      socialsFromCredit(rec.talent).forEach((l) => p.keys.add(linkIdentity(l)));
+      if (rec.modelEmail) p.keys.add(linkIdentity(classifySocial(rec.modelEmail)));
+    });
+    SHOOTS.forEach((s) => {
+      if (!s || s.demo || (skipId && s.id === skipId)) return;
+      const entries = splitCredit(s.talent);
+      entries.forEach((entry) => {
+        const name = getTalentCleanName(entry);
+        if (!name) return;
+        const p = person(name);
+        socialsFromCredit(entry).forEach((l) => p.keys.add(linkIdentity(l)));
+        // The album's own handles and Kavyar links belong to the model when there is only one.
+        if (entries.length === 1) [s.instagram, s.kavyar].forEach((v) => String(v || "").split(",").forEach((x) => { const l = classifySocial(x); if (l) p.keys.add(linkIdentity(l)); }));
+        const title = getTalentCleanName(s.title || s.talent) || "Untitled";
+        const when = s.season || String(s.date || "").slice(0, 4);
+        p.albums.push({ id: s.id, text: when ? `${title} (${when})` : title });
+      });
+    });
+
+    const found = [];
+    people.forEach((p) => {
+      // Editing an album: a person known only from the model list entry this very album created has not "worked before".
+      if (skipId && !p.albums.length) return;
+      const shared = [...p.keys].filter((id) => id && typedKeys.has(id));
+      if (shared.length) found.push({ name: p.name, strength: "sure", via: shared.map((id) => label.get(id)), albums: p.albums, onList: p.onList });
+      else if (typedNames.some((n) => sameName(n, p.name))) found.push({ name: p.name, strength: "maybe", via: [], albums: p.albums, onList: p.onList });
+    });
+    return found.sort((a, b) => (a.strength === b.strength ? b.albums.length - a.albums.length : a.strength === "sure" ? -1 : 1)).slice(0, 4);
+  };
+
   // Does this album belong on the Comp Cards / Model Portfolio pages?
   //
   // "Show as Comp Card" is the real switch. Type used to be the only way in,

@@ -10311,6 +10311,51 @@ window.MODELS = (window.WPS_DATA.MODELS && window.WPS_DATA.MODELS.items) || [];
     setupLinkVerification("f_ig", "f_ig_verify", "igVerifyFlag", parseInstagramLinks);
     setupLinkVerification("f_kavyar", "f_kavyar_verify", "kavyarVerifyFlag", parseKavyarLinks);
 
+    /* Has this person worked with the studio before? (Dec 2026) A note under Model / talent, worked out from the name and
+       any link typed there, in "Add someone", in the Instagram / Kavyar boxes or the model's email: a link of any kind
+       that an earlier album or the model list already has is a sure match; a name alone is "maybe". It only reads
+       (window.findPastModels, app.js); nothing here is saved or published. */
+    {
+      const anchor = $("#f_talent_verify");
+      const watched = ["f_talent", "f_model_new", "f_ig", "f_kavyar", "f_model_email"].map((id) => $("#" + id)).filter(Boolean);
+      if (anchor && watched.length && window.findPastModels) {
+        const note = document.createElement("div");
+        note.id = "f_talent_past";
+        note.setAttribute("aria-live", "polite");
+        note.style.cssText = "display:none; margin-top:6px; font-size: var(--font-xs); line-height:1.55; color:var(--ink-soft);";
+        anchor.insertAdjacentElement("afterend", note);
+        const val = (id) => ($("#" + id)?.value || "").trim();
+        const albumsText = (m) => {
+          if (!m.albums.length) return m.onList ? "On your model list; no album yet." : "";
+          const shown = m.albums.slice(0, 3).map((a) => esc(a.text)).join("; ");
+          return `${m.albums.length} album${m.albums.length === 1 ? "" : "s"} so far: ${shown}${m.albums.length > 3 ? ` and ${m.albums.length - 3} more` : ""}.`;
+        };
+        const line = (colour, mark, head, body) => `<div style="margin-top:2px;"><span style="color:${colour}; font-weight:700;">${mark} ${head}</span> ${body}</div>`;
+        const check = () => {
+          const credits = [val("f_talent"), val("f_model_new")].filter(Boolean);
+          const links = [val("f_ig"), val("f_kavyar"), val("f_model_email")].filter(Boolean);
+          const named = credits.some((c) => c.replace(/\s*\([^)]*\)/g, "").trim().split(/\s+/).filter(Boolean).length > 1);
+          const linked = links.length > 0 || credits.some((c) => /\(/.test(c));
+          if (!named && !linked) { note.style.display = "none"; note.innerHTML = ""; return; }
+          const found = window.findPastModels({ credits, links, skipId: editingShoot?.id || "" });
+          note.innerHTML = found.length
+            ? found.map((m) => m.strength === "sure"
+              ? line("#059669", "✓", "Worked with you before:", `<strong>${esc(m.name)}</strong> — same ${m.via.map(esc).join(" and ")}. ${albumsText(m)}`)
+              : line("#b45309", "?", "Maybe the same person:", `<strong>${esc(m.name)}</strong> — same name, no link in common. ${albumsText(m)}`)).join("")
+            : editingShoot
+              ? line("var(--ink-soft)", "+", "Only album:", "no other album has this name or link.")
+              : line("var(--ink-soft)", "+", "New to the studio:", "no earlier album or model-list entry has this name or link.");
+          note.style.display = "block";
+        };
+        let timer = 0;
+        watched.forEach((el) => {
+          el.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(check, 450); });
+          el.addEventListener("blur", check);
+        });
+        setTimeout(check, 150);
+      }
+    }
+
     // PDF file upload handler
     let pdfDataUrl = editingShoot?.pdfUrl || "";
     const pdfInput = $("#f_pdf");
